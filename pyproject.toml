@@ -5,14 +5,14 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "rabbitmirror"
 version = "1.0.0"
-description = "Advanced YouTube Watch History Analysis Tool"
+description = "YouTube watch-history analysis for digital investigations"
 readme = "README.md"
 license = {text = "MIT"}
 authors = [
-    {name = "RabbitMirror Development Team", email = "dev@rabbitmirror.com"}
+    {name = "Robert J. Ritter"}
 ]
 maintainers = [
-    {name = "RabbitMirror Development Team", email = "dev@rabbitmirror.com"}
+    {name = "Robert J. Ritter"}
 ]
 keywords = ["youtube", "data-analysis", "privacy", "watch-history", "clustering", "profiling"]
 classifiers = [
@@ -87,12 +87,11 @@ all = [
 ]
 
 [project.urls]
-Homepage = "https://github.com/romulusaugustus/RabbitMirror"
-Documentation = "https://romulusaugustus.github.io/RabbitMirror/"
-Repository = "https://github.com/romulusaugustus/RabbitMirror"
-"Bug Tracker" = "https://github.com/romulusaugustus/RabbitMirror/issues"
-Changelog = "https://github.com/romulusaugustus/RabbitMirror/blob/main/CHANGELOG.md"
-Funding = "https://github.com/sponsors/romulusaugustus"
+Homepage = "https://github.com/DanteX86/RabbitMirror"
+Documentation = "https://github.com/DanteX86/RabbitMirror/blob/main/README.md"
+Repository = "https://github.com/DanteX86/RabbitMirror"
+"Bug Tracker" = "https://github.com/DanteX86/RabbitMirror/issues"
+Changelog = "https://github.com/DanteX86/RabbitMirror/blob/main/CHANGELOG.md"
 
 [project.scripts]
 rabbitmirror = "rabbitmirror.cli:main"

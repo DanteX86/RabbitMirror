@@ -21,12 +21,11 @@ if requirements_path.exists():
 setup(
     name="rabbitmirror",
     version="1.0.0",
-    author="RabbitMirror Development Team",
-    author_email="dev@rabbitmirror.com",
-    description="Advanced YouTube Watch History Analysis Tool",
+    author="Robert J. Ritter",
+    description="YouTube watch-history analysis for digital investigations",
     long_description=long_description,
     long_description_content_type="text/markdown",
-    url="https://github.com/romulusaugustus/RabbitMirror",
+    url="https://github.com/DanteX86/RabbitMirror",
     packages=find_packages(),
     classifiers=[
         "Development Status :: 5 - Production/Stable",
@@ -74,8 +73,8 @@ setup(
     },
     keywords="youtube, data-analysis, privacy, watch-history, clustering, profiling",
     project_urls={
-        "Bug Reports": "https://github.com/romulusaugustus/RabbitMirror/issues",
-        "Source": "https://github.com/romulusaugustus/RabbitMirror",
-        "Documentation": "https://romulusaugustus.github.io/RabbitMirror/",
+        "Bug Reports": "https://github.com/DanteX86/RabbitMirror/issues",
+        "Source": "https://github.com/DanteX86/RabbitMirror",
+        "Documentation": "https://github.com/DanteX86/RabbitMirror/blob/main/README.md",
     },
 )

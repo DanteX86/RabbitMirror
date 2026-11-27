@@ -1,30 +1,46 @@
-# 🐰 RabbitMirror
+# RabbitMirror
 
-**Advanced YouTube Watch History Analysis Tool**
+**YouTube watch-history analysis for digital investigations**
 
-[![Tests](https://github.com/romulusaugustus/RabbitMirror/workflows/tests/badge.svg)](https://github.com/romulusaugustus/RabbitMirror/actions)
-[![Coverage](https://codecov.io/gh/romulusaugustus/RabbitMirror/branch/main/graph/badge.svg)](https://codecov.io/gh/romulusaugustus/RabbitMirror)
-[![Python](https://img.shields.io/badge/python-3.8+-blue.svg)](https://www.python.org/downloads/)
+**Author and maintainer:** Robert J. Ritter ([DanteX86](https://github.com/DanteX86)) | [LinkedIn](https://www.linkedin.com/in/robert-ritter-b74793166/)  
+**Professional role:** Cybersecurity Researcher & Technical Educator  
+**Research focus:** Malware Analysis | OSINT | AI-Assisted Research  
+**Independent research imprint:** Augustus InfoSec Research Laboratory
+
+[![Tests](https://github.com/DanteX86/RabbitMirror/actions/workflows/test.yml/badge.svg)](https://github.com/DanteX86/RabbitMirror/actions/workflows/test.yml)
+[![Python](https://img.shields.io/badge/python-3.9+-blue.svg)](https://www.python.org/downloads/)
 [![License](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
 [![PyPI](https://img.shields.io/pypi/v/rabbitmirror.svg)](https://pypi.org/project/rabbitmirror/)
 
-RabbitMirror is a comprehensive Python-based analysis tool designed to analyze and understand YouTube watch history patterns. It provides deep insights into viewing behavior, detects potential algorithmic manipulation, and offers both command-line and web-based interfaces for comprehensive analysis capabilities for researchers, content creators, and curious users.
+RabbitMirror is a Python project for examining YouTube watch-history exports. It parses recorded activity, groups similar video titles, summarizes viewing patterns, and exports results for review. The repository includes command-line, terminal, and web interface components for exploring those records.
+
+## Project status and evidence limits
+
+RabbitMirror is maintained as an independent research project. Its source, tests, and historical validation reports document the implementation and recorded development work. This README does not establish current test results or independently validated detection accuracy.
+
+Watch history records observed activity. It does not by itself establish why a recommendation appeared, whether content was intentionally suppressed, or how YouTube's internal recommendation system made a decision. Changes in the records can have several explanations, including viewing choices, available content, and incomplete exports.
+
+- **Pattern labels are exploratory.** Outputs from `AdversarialProfiler` and `SuppressionIndex` are heuristic indicators for further investigation. A field named `confidence` is not a calibrated probability of manipulation.
+- **Suppression analysis has implementation limits.** The current [suppression module](rabbitmirror/suppression_index.py) splits ordered entries in half for comparison; its temporal-pattern method is a placeholder that returns an empty result.
+- **Review timestamps before temporal analysis.** The [YouTube parser](rabbitmirror/parsers/youtube_parser.py) can substitute the current time when a timestamp cannot be parsed. Check input quality and parsing results before interpreting timing patterns.
+
+Use findings to formulate and test research questions, with the source data, method, and limitations documented alongside the result.
 
 ## 🎯 Why RabbitMirror?
 
-- **🔍 Transparency**: Understand how algorithms shape your viewing experience
-- **🛡️ Privacy-First**: All processing happens locally on your device
+- **🔍 Transparency**: Explore recorded viewing activity with inspectable methods
+- **🛡️ Local Analysis**: Work with your own exported history files
 - **📊 Comprehensive**: Multiple analysis types from basic clustering to advanced pattern detection
 - **🚀 Easy to Use**: Simple CLI interface with powerful features
-- **🧪 Research-Ready**: Perfect for academic research and algorithmic auditing
+- **🧪 Research Workflow**: Support exploratory analysis with explicit evidence limits
 - **📈 Actionable Insights**: Get clear, actionable information about your viewing patterns
 
 ## ✨ Features
 
 ### 🔍 **Core Analysis Capabilities**
-- **Pattern Detection**: Identify adversarial patterns and algorithmic manipulation
+- **Pattern Detection**: Flag repetition, unusual sequences, and other heuristic patterns for review
 - **Content Clustering**: Group similar videos and discover viewing themes
-- **Suppression Analysis**: Detect content suppression patterns in recommendations
+- **Suppression Analysis**: Compare activity records using the project's exploratory suppression metrics
 - **Profile Simulation**: Generate synthetic viewing profiles for testing
 - **Temporal Analysis**: Track viewing patterns over time
 
@@ -43,7 +59,7 @@ RabbitMirror is a comprehensive Python-based analysis tool designed to analyze a
 ## 🚀 Quick Start
 
 ### Prerequisites
-- Python 3.8 or higher
+- Python 3.9 or higher
 - pip package manager
 
 ### Installation
@@ -283,7 +299,7 @@ If you encounter this error when running tests or the application:
 
 #### Python Version Compatibility
 
-RabbitMirror requires Python 3.8 or higher. Check your Python version:
+RabbitMirror requires Python 3.9 or higher. Check your Python version:
 ```bash
 python --version
 ```
@@ -336,11 +352,13 @@ RabbitMirror/
 ## 🔍 Analysis Types
 
 ### 1. **Adversarial Pattern Detection**
-Identifies potential algorithmic manipulation patterns:
-- Unusual recommendation sequences
-- Content suppression indicators
-- Engagement manipulation signs
-- Echo chamber detection
+Applies heuristics to recorded activity, including:
+- Rapid viewing and repeated content
+- Similar-title loops
+- Unusual sessions and sequences
+- Changes in topic patterns
+
+These labels identify patterns to investigate; they do not establish an adversary, intent, or recommendation-system causation.
 
 ### 2. **Content Clustering**
 Groups similar videos based on:
@@ -350,11 +368,12 @@ Groups similar videos based on:
 - Content categories
 
 ### 3. **Suppression Analysis**
-Detects content suppression by analyzing:
-- Recommendation frequency changes
-- Category-specific suppression
-- Temporal suppression patterns
-- Baseline deviation metrics
+Compares two portions of the supplied history using:
+- Recorded view counts
+- Category distributions, when categories are present
+- Relative changes between the compared portions
+
+The current implementation uses a midpoint split of ordered records and does not implement temporal-pattern analysis. Its "suppression" labels describe exploratory comparisons, not confirmed content suppression.
 
 ### 4. **Profile Simulation**
 Generates synthetic profiles for:
@@ -364,6 +383,8 @@ Generates synthetic profiles for:
 - Research purposes
 
 ## 📊 Sample Output
+
+These examples are illustrative, not measured findings. Check the output of your installed version for its current schema and interpret heuristic scores using the evidence limits above.
 
 ### Cluster Analysis
 ```json
@@ -391,7 +412,7 @@ Generates synthetic profiles for:
     {
       "type": "suppression",
       "confidence": 0.85,
-      "description": "Reduced recommendations for political content",
+      "description": "Fewer political-content records in the compared watch-history segments",
       "timeframe": "2023-11-01 to 2023-11-30",
       "affected_categories": ["news", "politics"]
     }
@@ -446,12 +467,9 @@ pytest tests/
 
 ## 🔒 Privacy & Security
 
-RabbitMirror is designed with privacy in mind:
+RabbitMirror's analysis workflow operates on history files you provide. For local use, keep those files and generated reports on your device. Access to data depends on the workflow you choose, including any web deployment, external integration, or sharing of reports.
 
-- **Local Processing**: All analysis is performed locally on your machine
-- **No Data Transmission**: Your watch history never leaves your device
-- **Anonymization Options**: Built-in data anonymization features
-- **Secure Handling**: Secure data processing practices
+Review exported material before publishing it, and use the [security policy](SECURITY.md) for reporting software vulnerabilities.
 
 ## 📄 License
 
@@ -459,9 +477,10 @@ This project is licensed under the MIT License - see the [LICENSE](LICENSE) file
 
 ## 🤝 Support
 
-- **Issues**: Report bugs and request features on [GitHub Issues](https://github.com/romulusaugustus/RabbitMirror/issues)
-- **Discussions**: Join the conversation on [GitHub Discussions](https://github.com/romulusaugustus/RabbitMirror/discussions)
-- **Wiki**: Check the [Wiki](https://github.com/romulusaugustus/RabbitMirror/wiki) for detailed documentation
+- **Issues**: Report bugs and request features on [GitHub Issues](https://github.com/DanteX86/RabbitMirror/issues)
+- **Documentation**: See the [installation guide](INSTALLATION.md), [TUI guide](TUI_GUIDE.md), and [web interface guide](WEB_INTERFACE.md)
+- **Contributing**: See [CONTRIBUTING.md](CONTRIBUTING.md)
+- **Maintainer**: Robert J. Ritter ([DanteX86](https://github.com/DanteX86))
 
 ## 🎯 Roadmap
 
@@ -525,6 +544,6 @@ echo "Analysis complete! Results saved to $OUTPUT_DIR/"
 
 ---
 
-**Made with ❤️ by the RabbitMirror team**
+**Maintained by Robert J. Ritter ([DanteX86](https://github.com/DanteX86)), with thanks to the project's contributors.**
 
 *Empowering users with insights into their digital consumption patterns*
