@@ -2,6 +2,7 @@
 """
 Additional comprehensive tests for AdversarialProfiler to improve coverage
 """
+
 import os
 
 # Import the class we're testing

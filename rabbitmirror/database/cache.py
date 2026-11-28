@@ -2,12 +2,12 @@
 Cache management for RabbitMirror.
 
 Provides caching functionality with Redis as primary cache
-and database as fallback storage.
+and database as fallback storage. Cache payloads are JSON; legacy pickle
+entries are treated as cache misses and must be recomputed.
 """
 
 import json
 import logging
-import pickle
 from datetime import datetime, timedelta, timezone
 from typing import Any, Dict, Optional
 
@@ -30,7 +30,7 @@ class CacheManager:
             config = DatabaseConfig.from_environment()
 
         self.config = config
-        self.redis_client = None
+        self.redis_client: Optional[redis.Redis] = None
         self.redis_available = False
 
         # Initialize Redis connection
@@ -64,7 +64,7 @@ class CacheManager:
         cache_key = self._make_key(key, namespace)
 
         # Try Redis first
-        if self.redis_available:
+        if self.redis_available and self.redis_client is not None:
             try:
                 data = self.redis_client.get(cache_key)
                 if data is not None:
@@ -72,6 +72,8 @@ class CacheManager:
             except RedisError as e:
                 logger.warning(f"Redis get failed: {str(e)}")
                 self.redis_available = False
+            except (TypeError, ValueError) as e:
+                logger.warning(f"Ignoring invalid Redis cache payload: {str(e)}")
 
         # Fallback to database
         return self._get_from_db(key, namespace)
@@ -83,17 +85,21 @@ class CacheManager:
         ttl: Optional[int] = None,
         namespace: str = "default",
     ) -> bool:
-        """Set value in cache."""
+        """Set a JSON-serializable value in cache, returning False otherwise."""
         if ttl is None:
             ttl = self.config.cache_ttl
 
         cache_key = self._make_key(key, namespace)
-        serialized_data = self._serialize(value)
+        try:
+            serialized_data = self._serialize(value)
+        except (TypeError, ValueError) as e:
+            logger.warning(f"Cache value is not JSON serializable: {str(e)}")
+            return False
 
         success = False
 
         # Try Redis first
-        if self.redis_available:
+        if self.redis_available and self.redis_client is not None:
             try:
                 self.redis_client.setex(cache_key, ttl, serialized_data)
                 success = True
@@ -118,7 +124,7 @@ class CacheManager:
         db_success = False
 
         # Delete from Redis
-        if self.redis_available:
+        if self.redis_available and self.redis_client is not None:
             try:
                 self.redis_client.delete(cache_key)
                 redis_success = True
@@ -140,12 +146,17 @@ class CacheManager:
         cache_key = self._make_key(key, namespace)
 
         # Check Redis first
-        if self.redis_available:
+        if self.redis_available and self.redis_client is not None:
             try:
-                return bool(self.redis_client.exists(cache_key))
+                data = self.redis_client.get(cache_key)
+                if data is not None:
+                    self._deserialize(data)
+                    return True
             except RedisError as e:
                 logger.warning(f"Redis exists failed: {str(e)}")
                 self.redis_available = False
+            except (TypeError, ValueError) as e:
+                logger.warning(f"Ignoring invalid Redis cache payload: {str(e)}")
 
         # Check database
         return self._exists_in_db(key, namespace)
@@ -155,12 +166,20 @@ class CacheManager:
         cleared_count = 0
 
         # Clear from Redis
-        if self.redis_available:
+        if self.redis_available and self.redis_client is not None:
             try:
                 pattern = self._make_key("*", namespace)
                 keys = self.redis_client.keys(pattern)
+                # Older redis-py releases share sync/async command annotations.
+                # This manager uses the synchronous client and requires its
+                # concrete response shapes before consuming them.
+                if not isinstance(keys, list):
+                    raise RedisError("Unexpected Redis KEYS response")
                 if keys:
-                    cleared_count += self.redis_client.delete(*keys)
+                    deleted_count = self.redis_client.delete(*keys)
+                    if not isinstance(deleted_count, int):
+                        raise RedisError("Unexpected Redis DELETE response")
+                    cleared_count += deleted_count
             except RedisError as e:
                 logger.warning(f"Redis clear namespace failed: {str(e)}")
                 self.redis_available = False
@@ -182,9 +201,11 @@ class CacheManager:
         }
 
         # Redis stats
-        if self.redis_available:
+        if self.redis_available and self.redis_client is not None:
             try:
                 info = self.redis_client.info()
+                if not isinstance(info, dict):
+                    raise RedisError("Unexpected Redis INFO response")
                 stats["redis_info"] = {
                     "used_memory": info.get("used_memory_human", "unknown"),
                     "total_connections": info.get("total_connections_received", 0),
@@ -203,6 +224,7 @@ class CacheManager:
         except Exception as e:
             logger.error(f"Database stats failed: {str(e)}")
 
+        stats["redis_available"] = self.redis_available
         return stats
 
     def cleanup_expired(self) -> int:
@@ -231,23 +253,12 @@ class CacheManager:
         return f"rabbitmirror:{namespace}:{key}"
 
     def _serialize(self, value: Any) -> str:
-        """Serialize value for storage."""
-        try:
-            return json.dumps(value)
-        except (TypeError, ValueError):
-            # Fall back to pickle for non-JSON serializable objects
-            return pickle.dumps(value).hex()
+        """Serialize JSON data without constructing an executable payload."""
+        return json.dumps(value)
 
     def _deserialize(self, data: str) -> Any:
-        """Deserialize value from storage."""
-        try:
-            return json.loads(data)
-        except (json.JSONDecodeError, TypeError):
-            # Try pickle
-            try:
-                return pickle.loads(bytes.fromhex(data))
-            except Exception:
-                return data
+        """Read JSON data; never execute legacy pickle payloads."""
+        return json.loads(data)
 
     def _get_from_db(self, key: str, namespace: str) -> Optional[Any]:
         """Get value from database cache."""
@@ -264,6 +275,14 @@ class CacheManager:
                 if entry is None:
                     return None
 
+                # Cached bytes can be replaced by a compromised cache service or
+                # database. Legacy pickle entries are disposable cache misses.
+                if entry.data_type not in {"json", "text"} or entry.data is None:
+                    logger.warning(
+                        "Ignoring unsupported cache payload; recompute value"
+                    )
+                    return None
+
                 # Check expiration
                 if entry.is_expired():
                     session.delete(entry)
@@ -277,8 +296,6 @@ class CacheManager:
                 # Deserialize data
                 if entry.data_type == "json":
                     return json.loads(entry.data.decode())
-                elif entry.data_type == "pickle":
-                    return pickle.loads(entry.data)
                 else:
                     return entry.data.decode()
 
@@ -288,6 +305,8 @@ class CacheManager:
 
     def _set_in_db(self, key: str, value: Any, ttl: int, namespace: str) -> None:
         """Set value in database cache."""
+        # Validate before opening a transaction or replacing an existing value.
+        data = self._serialize(value).encode()
         with db_session() as session:
             # Remove existing entry
             existing = (
@@ -298,14 +317,9 @@ class CacheManager:
 
             if existing:
                 session.delete(existing)
-
-            # Serialize data
-            try:
-                data = json.dumps(value).encode()
-                data_type = "json"
-            except (TypeError, ValueError):
-                data = pickle.dumps(value)
-                data_type = "pickle"
+                # Remove the old unique key before inserting its replacement.
+                # Both operations remain inside the same transaction.
+                session.flush()
 
             # Create new entry
             expires_at = datetime.now(timezone.utc) + timedelta(seconds=ttl)
@@ -314,7 +328,7 @@ class CacheManager:
                 cache_key=key,
                 namespace=namespace,
                 data=data,
-                data_type=data_type,
+                data_type="json",
                 ttl=ttl,
                 expires_at=expires_at,
             )
@@ -348,6 +362,9 @@ class CacheManager:
                 )
 
                 if entry is None:
+                    return False
+
+                if entry.data_type not in {"json", "text"} or entry.data is None:
                     return False
 
                 # Check if expired

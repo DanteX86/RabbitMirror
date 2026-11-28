@@ -1,0 +1,379 @@
+{
+  "scope": "synthetic HTML timestamp reproducibility; not a model benchmark",
+  "python": "3.12.14",
+  "harness_sha256": "0f738b3d7d1a59e76e5c837b549174283bccfebe812b54b1c9da1d35a74e05c2",
+  "fixture_sha256": "e474c5c118a7e86c2cbb58c7a68b10bbfb017721b0531ba1b3b182e9d78aaa90",
+  "source_sha256": {
+    "rabbitmirror/parser.py": "e91f1ba5a55cef3ed4b1026398e49f71fc59dd1f87012c2a2e9bb0629f9d69a6",
+    "rabbitmirror/parsers/base_parser.py": "a655e5c56e31a9d64e9be8223781ddf981094efb4dd467cc93fdf885f08bfb13",
+    "rabbitmirror/parsers/youtube_parser.py": "6f2eca9d0307b65b5f3bb506916cb01c85b7543d12257211d70f2a0b2f59916a"
+  },
+  "comparison": {
+    "entries_identical": true,
+    "exclusions_identical": true,
+    "date_range_identical": true,
+    "changed_event_times": []
+  },
+  "runs": [
+    {
+      "processing_clock": "2026-01-01T10:00:00",
+      "parser_version": "1.0.1",
+      "entries": [
+        {
+          "title": "naive",
+          "url": "https://www.youtube.com/watch?v=synthetic01",
+          "video_id": "synthetic01",
+          "platform": "youtube",
+          "entry_type": "watch_history",
+          "timestamp": "2023-12-15T14:30:45",
+          "timestamp_raw": "Dec 15, 2023, 2:30:45 PM",
+          "timestamp_status": "parsed",
+          "timestamp_timezone": null,
+          "timestamp_timezone_status": "unspecified",
+          "timestamp_utc": null,
+          "timestamp_precision": "second"
+        },
+        {
+          "title": "pst",
+          "url": "https://www.youtube.com/watch?v=synthetic02",
+          "video_id": "synthetic02",
+          "platform": "youtube",
+          "entry_type": "watch_history",
+          "timestamp": "2023-12-15T14:30:45",
+          "timestamp_raw": "Dec 15, 2023, 2:30:45 PM PST",
+          "timestamp_status": "parsed",
+          "timestamp_timezone": "PST",
+          "timestamp_timezone_status": "unresolved_abbreviation",
+          "timestamp_utc": null,
+          "timestamp_precision": "second"
+        },
+        {
+          "title": "iso-offset",
+          "url": "https://www.youtube.com/watch?v=synthetic03",
+          "video_id": "synthetic03",
+          "platform": "youtube",
+          "entry_type": "watch_history",
+          "timestamp": "2023-12-15T14:30:45",
+          "timestamp_raw": "2023-12-15T14:30:45-08:00",
+          "timestamp_status": "parsed",
+          "timestamp_timezone": "-08:00",
+          "timestamp_timezone_status": "explicit_offset",
+          "timestamp_utc": "2023-12-15T22:30:45+00:00",
+          "timestamp_precision": "second"
+        },
+        {
+          "title": "iso-z",
+          "url": "https://www.youtube.com/watch?v=synthetic04",
+          "video_id": "synthetic04",
+          "platform": "youtube",
+          "entry_type": "watch_history",
+          "timestamp": "2023-12-15T22:30:45",
+          "timestamp_raw": "2023-12-15T22:30:45Z",
+          "timestamp_status": "parsed",
+          "timestamp_timezone": "Z",
+          "timestamp_timezone_status": "explicit_offset",
+          "timestamp_utc": "2023-12-15T22:30:45+00:00",
+          "timestamp_precision": "second"
+        },
+        {
+          "title": "gmt",
+          "url": "https://www.youtube.com/watch?v=synthetic05",
+          "video_id": "synthetic05",
+          "platform": "youtube",
+          "entry_type": "watch_history",
+          "timestamp": "2023-12-15T14:30:45",
+          "timestamp_raw": "Dec 15, 2023, 2:30:45 PM GMT",
+          "timestamp_status": "parsed",
+          "timestamp_timezone": "GMT",
+          "timestamp_timezone_status": "explicit_offset",
+          "timestamp_utc": "2023-12-15T14:30:45+00:00",
+          "timestamp_precision": "second"
+        },
+        {
+          "title": "numeric-offset",
+          "url": "https://www.youtube.com/watch?v=synthetic06",
+          "video_id": "synthetic06",
+          "platform": "youtube",
+          "entry_type": "watch_history",
+          "timestamp": "2023-12-15T14:30:45",
+          "timestamp_raw": "Dec 15, 2023, 2:30:45 PM +0530",
+          "timestamp_status": "parsed",
+          "timestamp_timezone": "+0530",
+          "timestamp_timezone_status": "explicit_offset",
+          "timestamp_utc": "2023-12-15T09:00:45+00:00",
+          "timestamp_precision": "second"
+        },
+        {
+          "title": "cst",
+          "url": "https://www.youtube.com/watch?v=synthetic07",
+          "video_id": "synthetic07",
+          "platform": "youtube",
+          "entry_type": "watch_history",
+          "timestamp": "2023-12-15T14:30:45",
+          "timestamp_raw": "Dec 15, 2023, 2:30:45 PM CST",
+          "timestamp_status": "parsed",
+          "timestamp_timezone": "CST",
+          "timestamp_timezone_status": "unresolved_abbreviation",
+          "timestamp_utc": null,
+          "timestamp_precision": "second"
+        }
+      ],
+      "excluded_entries": [
+        {
+          "title": "missing",
+          "url": "https://www.youtube.com/watch?v=synthetic08",
+          "video_id": "synthetic08",
+          "platform": "youtube",
+          "entry_type": "watch_history",
+          "timestamp": null,
+          "timestamp_raw": null,
+          "timestamp_status": "missing",
+          "timestamp_timezone": null,
+          "timestamp_timezone_status": "unspecified",
+          "timestamp_utc": null,
+          "timestamp_precision": null,
+          "exclusion_reason": "missing_timestamp"
+        },
+        {
+          "title": "empty",
+          "url": "https://www.youtube.com/watch?v=synthetic09",
+          "video_id": "synthetic09",
+          "platform": "youtube",
+          "entry_type": "watch_history",
+          "timestamp": null,
+          "timestamp_raw": " ",
+          "timestamp_status": "missing",
+          "timestamp_timezone": null,
+          "timestamp_timezone_status": "unspecified",
+          "timestamp_utc": null,
+          "timestamp_precision": null,
+          "exclusion_reason": "missing_timestamp"
+        },
+        {
+          "title": "unknown",
+          "url": "https://www.youtube.com/watch?v=synthetic10",
+          "video_id": "synthetic10",
+          "platform": "youtube",
+          "entry_type": "watch_history",
+          "timestamp": null,
+          "timestamp_raw": "Unknown",
+          "timestamp_status": "missing",
+          "timestamp_timezone": null,
+          "timestamp_timezone_status": "unspecified",
+          "timestamp_utc": null,
+          "timestamp_precision": null,
+          "exclusion_reason": "missing_timestamp"
+        },
+        {
+          "title": "invalid",
+          "url": "https://www.youtube.com/watch?v=synthetic11",
+          "video_id": "synthetic11",
+          "platform": "youtube",
+          "entry_type": "watch_history",
+          "timestamp": null,
+          "timestamp_raw": "not a timestamp",
+          "timestamp_status": "invalid",
+          "timestamp_timezone": null,
+          "timestamp_timezone_status": "unspecified",
+          "timestamp_utc": null,
+          "timestamp_precision": null,
+          "exclusion_reason": "invalid_timestamp"
+        }
+      ],
+      "date_range": {
+        "start": "2023-12-15T14:30:45",
+        "end": "2023-12-15T22:30:45"
+      },
+      "counts": {
+        "total": 11,
+        "successful": 7,
+        "failed": 4
+      },
+      "warnings": [
+        "Excluded 4 entries with missing or invalid event timestamps; original records are in excluded_entries.",
+        "3 entries have no resolved UTC offset; timestamp values are local wall times, not verified instants.",
+        "timestamp retains local wall time for compatibility; use timestamp_utc for resolved instant comparisons."
+      ]
+    },
+    {
+      "processing_clock": "2026-01-02T11:00:00",
+      "parser_version": "1.0.1",
+      "entries": [
+        {
+          "title": "naive",
+          "url": "https://www.youtube.com/watch?v=synthetic01",
+          "video_id": "synthetic01",
+          "platform": "youtube",
+          "entry_type": "watch_history",
+          "timestamp": "2023-12-15T14:30:45",
+          "timestamp_raw": "Dec 15, 2023, 2:30:45 PM",
+          "timestamp_status": "parsed",
+          "timestamp_timezone": null,
+          "timestamp_timezone_status": "unspecified",
+          "timestamp_utc": null,
+          "timestamp_precision": "second"
+        },
+        {
+          "title": "pst",
+          "url": "https://www.youtube.com/watch?v=synthetic02",
+          "video_id": "synthetic02",
+          "platform": "youtube",
+          "entry_type": "watch_history",
+          "timestamp": "2023-12-15T14:30:45",
+          "timestamp_raw": "Dec 15, 2023, 2:30:45 PM PST",
+          "timestamp_status": "parsed",
+          "timestamp_timezone": "PST",
+          "timestamp_timezone_status": "unresolved_abbreviation",
+          "timestamp_utc": null,
+          "timestamp_precision": "second"
+        },
+        {
+          "title": "iso-offset",
+          "url": "https://www.youtube.com/watch?v=synthetic03",
+          "video_id": "synthetic03",
+          "platform": "youtube",
+          "entry_type": "watch_history",
+          "timestamp": "2023-12-15T14:30:45",
+          "timestamp_raw": "2023-12-15T14:30:45-08:00",
+          "timestamp_status": "parsed",
+          "timestamp_timezone": "-08:00",
+          "timestamp_timezone_status": "explicit_offset",
+          "timestamp_utc": "2023-12-15T22:30:45+00:00",
+          "timestamp_precision": "second"
+        },
+        {
+          "title": "iso-z",
+          "url": "https://www.youtube.com/watch?v=synthetic04",
+          "video_id": "synthetic04",
+          "platform": "youtube",
+          "entry_type": "watch_history",
+          "timestamp": "2023-12-15T22:30:45",
+          "timestamp_raw": "2023-12-15T22:30:45Z",
+          "timestamp_status": "parsed",
+          "timestamp_timezone": "Z",
+          "timestamp_timezone_status": "explicit_offset",
+          "timestamp_utc": "2023-12-15T22:30:45+00:00",
+          "timestamp_precision": "second"
+        },
+        {
+          "title": "gmt",
+          "url": "https://www.youtube.com/watch?v=synthetic05",
+          "video_id": "synthetic05",
+          "platform": "youtube",
+          "entry_type": "watch_history",
+          "timestamp": "2023-12-15T14:30:45",
+          "timestamp_raw": "Dec 15, 2023, 2:30:45 PM GMT",
+          "timestamp_status": "parsed",
+          "timestamp_timezone": "GMT",
+          "timestamp_timezone_status": "explicit_offset",
+          "timestamp_utc": "2023-12-15T14:30:45+00:00",
+          "timestamp_precision": "second"
+        },
+        {
+          "title": "numeric-offset",
+          "url": "https://www.youtube.com/watch?v=synthetic06",
+          "video_id": "synthetic06",
+          "platform": "youtube",
+          "entry_type": "watch_history",
+          "timestamp": "2023-12-15T14:30:45",
+          "timestamp_raw": "Dec 15, 2023, 2:30:45 PM +0530",
+          "timestamp_status": "parsed",
+          "timestamp_timezone": "+0530",
+          "timestamp_timezone_status": "explicit_offset",
+          "timestamp_utc": "2023-12-15T09:00:45+00:00",
+          "timestamp_precision": "second"
+        },
+        {
+          "title": "cst",
+          "url": "https://www.youtube.com/watch?v=synthetic07",
+          "video_id": "synthetic07",
+          "platform": "youtube",
+          "entry_type": "watch_history",
+          "timestamp": "2023-12-15T14:30:45",
+          "timestamp_raw": "Dec 15, 2023, 2:30:45 PM CST",
+          "timestamp_status": "parsed",
+          "timestamp_timezone": "CST",
+          "timestamp_timezone_status": "unresolved_abbreviation",
+          "timestamp_utc": null,
+          "timestamp_precision": "second"
+        }
+      ],
+      "excluded_entries": [
+        {
+          "title": "missing",
+          "url": "https://www.youtube.com/watch?v=synthetic08",
+          "video_id": "synthetic08",
+          "platform": "youtube",
+          "entry_type": "watch_history",
+          "timestamp": null,
+          "timestamp_raw": null,
+          "timestamp_status": "missing",
+          "timestamp_timezone": null,
+          "timestamp_timezone_status": "unspecified",
+          "timestamp_utc": null,
+          "timestamp_precision": null,
+          "exclusion_reason": "missing_timestamp"
+        },
+        {
+          "title": "empty",
+          "url": "https://www.youtube.com/watch?v=synthetic09",
+          "video_id": "synthetic09",
+          "platform": "youtube",
+          "entry_type": "watch_history",
+          "timestamp": null,
+          "timestamp_raw": " ",
+          "timestamp_status": "missing",
+          "timestamp_timezone": null,
+          "timestamp_timezone_status": "unspecified",
+          "timestamp_utc": null,
+          "timestamp_precision": null,
+          "exclusion_reason": "missing_timestamp"
+        },
+        {
+          "title": "unknown",
+          "url": "https://www.youtube.com/watch?v=synthetic10",
+          "video_id": "synthetic10",
+          "platform": "youtube",
+          "entry_type": "watch_history",
+          "timestamp": null,
+          "timestamp_raw": "Unknown",
+          "timestamp_status": "missing",
+          "timestamp_timezone": null,
+          "timestamp_timezone_status": "unspecified",
+          "timestamp_utc": null,
+          "timestamp_precision": null,
+          "exclusion_reason": "missing_timestamp"
+        },
+        {
+          "title": "invalid",
+          "url": "https://www.youtube.com/watch?v=synthetic11",
+          "video_id": "synthetic11",
+          "platform": "youtube",
+          "entry_type": "watch_history",
+          "timestamp": null,
+          "timestamp_raw": "not a timestamp",
+          "timestamp_status": "invalid",
+          "timestamp_timezone": null,
+          "timestamp_timezone_status": "unspecified",
+          "timestamp_utc": null,
+          "timestamp_precision": null,
+          "exclusion_reason": "invalid_timestamp"
+        }
+      ],
+      "date_range": {
+        "start": "2023-12-15T14:30:45",
+        "end": "2023-12-15T22:30:45"
+      },
+      "counts": {
+        "total": 11,
+        "successful": 7,
+        "failed": 4
+      },
+      "warnings": [
+        "Excluded 4 entries with missing or invalid event timestamps; original records are in excluded_entries.",
+        "3 entries have no resolved UTC offset; timestamp values are local wall times, not verified instants.",
+        "timestamp retains local wall time for compatibility; use timestamp_utc for resolved instant comparisons."
+      ]
+    }
+  ]
+}

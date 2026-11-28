@@ -189,7 +189,7 @@ class ExportFormatter:
         output_path = self.output_dir / f"{filename}.yaml"
         try:
             with open(output_path, "w", encoding="utf-8") as f:
-                yaml.dump(data, f, allow_unicode=True, sort_keys=False)
+                yaml.safe_dump(data, f, allow_unicode=True, sort_keys=False)
             return str(output_path)
         except (OSError, PermissionError) as e:
             raise FileOperationError(

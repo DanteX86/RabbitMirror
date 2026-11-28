@@ -2903,12 +2903,12 @@ class AdversarialProfiler:
         completion_rates = [entry.get("completion_rate", 0) for entry in entries]
 
         duration_stability = (
-            1.0 - min(1.0, np.std(durations) / np.mean(durations))
+            1.0 - min(1.0, float(np.std(durations) / np.mean(durations)))
             if np.mean(durations) > 0
             else 0.0
         )
         completion_stability = (
-            1.0 - min(1.0, np.std(completion_rates)) if completion_rates else 0.0
+            1.0 - min(1.0, float(np.std(completion_rates))) if completion_rates else 0.0
         )
 
         return float((duration_stability + completion_stability) / 2)

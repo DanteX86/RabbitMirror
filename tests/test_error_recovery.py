@@ -97,23 +97,22 @@ def test_with_fallback_decorator():
 
 
 def test_with_timeout_decorator():
-    """Test timeout decorator - this may fail on macOS due to signal handling"""
-    try:
+    """A fractional timeout must actually interrupt a longer operation."""
+    with pytest.raises(CustomTimeoutError) as error:
         function_with_timeout()
-        # If we get here, timeout didn't work - this is expected on some systems
-        pytest.skip("Timeout decorator not working on this platform")
-    except CustomTimeoutError:
-        # This is the expected behavior
-        pass
-    except Exception as e:
-        # Some other error occurred
-        pytest.fail(f"Unexpected error: {e}")
+    assert error.value.error_code == "OPERATION_TIMEOUT"
+    assert error.value.timeout_duration == 0.01
 
 
 def test_timeout_decorator_behavior():
     """Test timeout decorator behavior without relying on signal handling"""
     # Create a mock timeout decorator to test the logic
-    with patch("signal.signal") as mock_signal, patch("signal.alarm") as mock_alarm:
+    with (
+        patch("signal.signal") as mock_signal,
+        patch("signal.setitimer", create=True) as mock_timer,
+        patch("signal.ITIMER_REAL", 0, create=True),
+        patch("signal.SIGALRM", 14, create=True),
+    ):
 
         @with_timeout(timeout_seconds=1.0)
         def test_func():
@@ -124,7 +123,8 @@ def test_timeout_decorator_behavior():
 
         # Verify signal setup was called
         mock_signal.assert_called()
-        mock_alarm.assert_called()
+        mock_timer.assert_any_call(0, 1.0)
+        mock_timer.assert_any_call(0, 0)
 
 
 def test_robust_operation_combined_decorators():

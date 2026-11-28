@@ -3,27 +3,38 @@
 import json
 from datetime import datetime
 from pathlib import Path
-from typing import Optional
+from typing import TYPE_CHECKING, Any, Dict, Optional, Protocol
 
 import click
 
-# Make click_aliases optional; provide a safe fallback
-try:
-    import click_aliases  # type: ignore
-
-    _AliasedBase = click_aliases.ClickAliasedGroup
-except ModuleNotFoundError:
-    _AliasedBase = click.Group
+# Both runtime bases implement click.Group; the optional extension adds aliases.
+if TYPE_CHECKING:
+    from click import Group as _AliasedBase
+else:
+    try:
+        from click_aliases import ClickAliasedGroup as _AliasedBase
+    except ModuleNotFoundError:
+        from click import Group as _AliasedBase
 
 from .adversarial_profiler import AdversarialProfiler
 from .cluster_engine import ClusterEngine
 from .config_manager import ConfigManager
 from .exceptions import RabbitMirrorError, create_error_context, format_error_message
 from .parser import HistoryParser
+from .parsers.base_parser import ParserResult
 from .profile_simulator import ProfileSimulator
+from .provenance import parser_export_payload as _parser_export_payload
 from .suppression_index import SuppressionIndex
 
-# Optional logger dependency; provide no-op fallback if unavailable
+
+class _ErrorLogger(Protocol):
+    def log_error(
+        self, error_type: str, error: Any, context: Optional[Dict[str, Any]] = None
+    ) -> None: ...
+
+
+# Optional logger dependency; provide no-op fallback if unavailable.
+symbolic_logger: _ErrorLogger
 try:
     from .symbolic_logger import SymbolicLogger
 
@@ -31,7 +42,12 @@ try:
 except Exception:
 
     class _NoOpLogger:
-        def log_error(self, *args, **kwargs):
+        def log_error(
+            self,
+            error_type: str,
+            error: Any,
+            context: Optional[Dict[str, Any]] = None,
+        ) -> None:
             return None
 
     symbolic_logger = _NoOpLogger()
@@ -143,9 +159,69 @@ def tui_command(theme: str):
         raise SystemExit(1) from e
 
 
+def _report_parser_warnings(result: ParserResult) -> None:
+    excluded_count = len(getattr(result, "excluded_entries", []))
+    if excluded_count:
+        click.echo(
+            f"Warning: {excluded_count} entries excluded from analysis because their "
+            f"event times could not be established; {len(result.entries)} dated "
+            "entries remain. Original evidence remains in the input file. "
+            "Parsing exports preserve excluded records and their provenance.",
+            err=True,
+        )
+    for warning in getattr(result, "warnings", None) or []:
+        # The exclusion warning above also explains where source evidence remains.
+        if not (excluded_count and warning.startswith("Excluded ")):
+            click.echo(f"Warning: {warning}", err=True)
+
+
+def _export_parser_result(
+    result: ParserResult, output_path: Path, output_format: str
+) -> str:
+    from .export_formatter import ExportFormatter
+
+    exporter = ExportFormatter(output_dir=str(output_path.parent))
+    payload = _parser_export_payload(result)
+    output_file = exporter.export_data(payload, output_format, output_path.stem)
+    if output_format in ("csv", "excel"):
+        provenance_file = exporter.export_data(
+            payload, "json", f"{output_path.stem}.provenance"
+        )
+        click.echo(
+            "Tabular output contains accepted entries. Complete metadata and "
+            f"excluded records saved to {provenance_file}",
+            err=True,
+        )
+    return output_file
+
+
+def _export_analysis_result(
+    data: Dict[str, Any],
+    result: ParserResult,
+    output_path: Path,
+    output_format: str,
+) -> str:
+    """Keep the source denominator and excluded evidence beside an analysis."""
+    from .export_formatter import ExportFormatter
+
+    exporter = ExportFormatter(output_dir=str(output_path.parent))
+    provenance_file = exporter.export_data(
+        _parser_export_payload(result), "json", f"{output_path.stem}.provenance"
+    )
+    output_file = exporter.export_data(data, output_format, output_path.stem)
+    click.echo(
+        f"Analysis input: {len(result.entries)} accepted of "
+        f"{getattr(result, 'total_entries', len(result.entries))} source entries; "
+        f"{len(getattr(result, 'excluded_entries', []))} excluded. "
+        f"Complete parsing provenance saved to {provenance_file}",
+        err=True,
+    )
+    return output_file
+
+
 @process_group.command(name="parse")
 @click.argument("history_file", type=click.Path(exists=True))
-@click.argument("platform", type=str)
+@click.argument("platform", type=str, required=False, default="youtube")
 @click.option("--output", "-o", type=click.Path(), help="Output file for parsed data")
 @click.option(
     "--format",
@@ -162,22 +238,20 @@ def parse(
     output_format: str,
     verbose: bool = False,
 ):
-    """Parse a history file from the specified platform."""
+    """Parse a history file from the specified platform.
+
+    PLATFORM defaults to youtube when omitted.
+    """
     try:
         parser = HistoryParser(history_file, platform)
         result = parser.parse()
+        _report_parser_warnings(result)
 
         if output:
-            from .export_formatter import ExportFormatter
-
-            output_path = Path(output)
-            exporter = ExportFormatter(output_dir=output_path.parent)
-            output_file = exporter.export_data(
-                {"entries": result.entries}, output_format, output_path.stem
-            )
+            output_file = _export_parser_result(result, Path(output), output_format)
             click.echo(f"✅ Exported {len(result.entries)} entries to {output_file}")
         else:
-            click.echo(result.entries)
+            click.echo(json.dumps(_parser_export_payload(result), ensure_ascii=False))
 
     except RabbitMirrorError as e:
         symbolic_logger.log_error("parse_error", e.to_dict())
@@ -217,18 +291,15 @@ def cluster(
     try:
         parser = HistoryParser(history_file, "youtube")
         result = parser.parse()
+        _report_parser_warnings(result)
         entries = result.entries
 
         engine = ClusterEngine(eps=eps, min_samples=min_samples)
         clusters = engine.cluster_videos(entries)
 
         if output:
-            from .export_formatter import ExportFormatter
-
-            output_path = Path(output)
-            exporter = ExportFormatter(output_dir=output_path.parent)
-            output_file = exporter.export_data(
-                clusters, output_format, output_path.stem
+            output_file = _export_analysis_result(
+                clusters, result, Path(output), output_format
             )
             click.echo(f"✅ Exported cluster analysis to {output_file}")
         else:
@@ -276,17 +347,16 @@ def analyze_suppression(
     try:
         parser = HistoryParser(history_file, "youtube")
         result = parser.parse()
+        _report_parser_warnings(result)
         entries = result.entries
 
         analyzer = SuppressionIndex(baseline_period_days=period)
         results = analyzer.calculate_suppression(entries)
 
         if output:
-            from .export_formatter import ExportFormatter
-
-            output_path = Path(output)
-            exporter = ExportFormatter(output_dir=output_path.parent)
-            output_file = exporter.export_data(results, output_format, output_path.stem)
+            output_file = _export_analysis_result(
+                results, result, Path(output), output_format
+            )
             click.echo(f"✅ Exported suppression analysis to {output_file}")
         else:
             click.echo(results)
@@ -337,18 +407,15 @@ def detect_patterns(
     try:
         parser = HistoryParser(history_file, "youtube")
         result = parser.parse()
+        _report_parser_warnings(result)
         entries = result.entries
 
         profiler = AdversarialProfiler(similarity_threshold=threshold)
         patterns = profiler.identify_adversarial_patterns(entries)
 
         if output:
-            from .export_formatter import ExportFormatter
-
-            output_path = Path(output)
-            exporter = ExportFormatter(output_dir=output_path.parent)
-            output_file = exporter.export_data(
-                patterns, output_format, output_path.stem
+            output_file = _export_analysis_result(
+                patterns, result, Path(output), output_format
             )
             click.echo(f"✅ Exported pattern analysis to {output_file}")
         else:
@@ -401,20 +468,18 @@ def simulate(
     try:
         parser = HistoryParser(history_file, "youtube")
         result = parser.parse()
+        _report_parser_warnings(result)
         entries = result.entries
 
         simulator = ProfileSimulator(seed=seed)
         simulated_profile = simulator.simulate_profile(entries, duration_days=duration)
 
         if output:
-            from .export_formatter import ExportFormatter
-
-            output_path = Path(output)
-            exporter = ExportFormatter(output_dir=output_path.parent)
-            output_file = exporter.export_data(
+            output_file = _export_analysis_result(
                 {"simulated_entries": simulated_profile},
+                result,
+                Path(output),
                 output_format,
-                output_path.stem,
             )
             click.echo(f"✅ Exported simulated profile to {output_file}")
         else:
@@ -513,7 +578,7 @@ def batch_process(
                     # Parse file
                     parser = HistoryParser(str(file_path), "youtube")
                     result = parser.parse()
-                    entries = result.entries
+                    _report_parser_warnings(result)
 
                     # Generate output filename
                     relative_path = file_path.relative_to(input_path)
@@ -523,14 +588,7 @@ def batch_process(
                     output_file.parent.mkdir(parents=True, exist_ok=True)
 
                     # Export data
-                    from .export_formatter import ExportFormatter
-
-                    exporter = ExportFormatter()
-                    exporter.export_data(
-                        {"entries": entries},
-                        output_format,
-                        str(output_file.with_suffix("")),
-                    )
+                    _export_parser_result(result, output_file, output_format)
                     total_processed += 1
 
                 except (FileNotFoundError, ValueError, json.JSONDecodeError) as e:
@@ -639,6 +697,7 @@ def trend_analysis(
         # Parse history file
         parser = HistoryParser(history_file, "youtube")
         result = parser.parse()
+        _report_parser_warnings(result)
         entries = result.entries
 
         # Calculate trends
@@ -702,10 +761,7 @@ def trend_analysis(
 
         # Export data if output specified
         if output:
-            from .export_formatter import ExportFormatter
-
-            exporter = ExportFormatter()
-            output_file = exporter.export_data(
+            output_file = _export_analysis_result(
                 {
                     "trends": trends,
                     "metadata": {
@@ -715,8 +771,9 @@ def trend_analysis(
                         "timestamp": datetime.now().isoformat(),
                     },
                 },
+                result,
+                Path(output),
                 output_format,
-                Path(output).stem if output else "trend_analysis",
             )
             click.echo(f"\n✅ Exported trend analysis to {output_file}")
 

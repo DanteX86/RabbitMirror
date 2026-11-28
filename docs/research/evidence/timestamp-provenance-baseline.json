@@ -1,0 +1,265 @@
+{
+  "scope": "synthetic HTML timestamp reproducibility; not a model benchmark",
+  "python": "3.12.14",
+  "harness_sha256": "0f738b3d7d1a59e76e5c837b549174283bccfebe812b54b1c9da1d35a74e05c2",
+  "fixture_sha256": "e474c5c118a7e86c2cbb58c7a68b10bbfb017721b0531ba1b3b182e9d78aaa90",
+  "source_sha256": {
+    "rabbitmirror/parser.py": "47051716b009a6a4dbaf20bb0ee4589dc050505c05d7ffbdb88c4a4b940523ba",
+    "rabbitmirror/parsers/base_parser.py": "ac5e5ba3dea0625ed32e30122533a7bb942323b255935b4fc2cfa99aafd4a7e0",
+    "rabbitmirror/parsers/youtube_parser.py": "ac023efb06281c26a5905c066d2b06d746306440a526603be683ce2bc0e2cc86"
+  },
+  "comparison": {
+    "entries_identical": false,
+    "exclusions_identical": true,
+    "date_range_identical": false,
+    "changed_event_times": [
+      "iso-offset",
+      "iso-z",
+      "numeric-offset",
+      "missing",
+      "empty",
+      "unknown",
+      "invalid"
+    ]
+  },
+  "runs": [
+    {
+      "processing_clock": "2026-01-01T10:00:00",
+      "parser_version": "1.0.0",
+      "entries": [
+        {
+          "title": "naive",
+          "url": "https://www.youtube.com/watch?v=synthetic01",
+          "video_id": "synthetic01",
+          "timestamp": "2023-12-15T14:30:45",
+          "platform": "youtube",
+          "entry_type": "watch_history",
+          "duration": "2:30",
+          "duration_seconds": 150
+        },
+        {
+          "title": "pst",
+          "url": "https://www.youtube.com/watch?v=synthetic02",
+          "video_id": "synthetic02",
+          "timestamp": "2023-12-15T14:30:45",
+          "platform": "youtube",
+          "entry_type": "watch_history",
+          "duration": "2:30",
+          "duration_seconds": 150
+        },
+        {
+          "title": "iso-offset",
+          "url": "https://www.youtube.com/watch?v=synthetic03",
+          "video_id": "synthetic03",
+          "timestamp": "2026-01-01T10:00:00",
+          "platform": "youtube",
+          "entry_type": "watch_history",
+          "duration": "14:30",
+          "duration_seconds": 870
+        },
+        {
+          "title": "iso-z",
+          "url": "https://www.youtube.com/watch?v=synthetic04",
+          "video_id": "synthetic04",
+          "timestamp": "2026-01-01T10:00:00",
+          "platform": "youtube",
+          "entry_type": "watch_history",
+          "duration": "22:30",
+          "duration_seconds": 1350
+        },
+        {
+          "title": "gmt",
+          "url": "https://www.youtube.com/watch?v=synthetic05",
+          "video_id": "synthetic05",
+          "timestamp": "2023-12-15T14:30:45",
+          "platform": "youtube",
+          "entry_type": "watch_history",
+          "duration": "2:30",
+          "duration_seconds": 150
+        },
+        {
+          "title": "numeric-offset",
+          "url": "https://www.youtube.com/watch?v=synthetic06",
+          "video_id": "synthetic06",
+          "timestamp": "2026-01-01T10:00:00",
+          "platform": "youtube",
+          "entry_type": "watch_history",
+          "duration": "2:30",
+          "duration_seconds": 150
+        },
+        {
+          "title": "cst",
+          "url": "https://www.youtube.com/watch?v=synthetic07",
+          "video_id": "synthetic07",
+          "timestamp": "2023-12-15T14:30:45",
+          "platform": "youtube",
+          "entry_type": "watch_history",
+          "duration": "2:30",
+          "duration_seconds": 150
+        },
+        {
+          "title": "missing",
+          "url": "https://www.youtube.com/watch?v=synthetic08",
+          "video_id": "synthetic08",
+          "timestamp": "2026-01-01T10:00:00",
+          "platform": "youtube",
+          "entry_type": "watch_history"
+        },
+        {
+          "title": "empty",
+          "url": "https://www.youtube.com/watch?v=synthetic09",
+          "video_id": "synthetic09",
+          "timestamp": "2026-01-01T10:00:00",
+          "platform": "youtube",
+          "entry_type": "watch_history"
+        },
+        {
+          "title": "unknown",
+          "url": "https://www.youtube.com/watch?v=synthetic10",
+          "video_id": "synthetic10",
+          "timestamp": "2026-01-01T10:00:00",
+          "platform": "youtube",
+          "entry_type": "watch_history"
+        },
+        {
+          "title": "invalid",
+          "url": "https://www.youtube.com/watch?v=synthetic11",
+          "video_id": "synthetic11",
+          "timestamp": "2026-01-01T10:00:00",
+          "platform": "youtube",
+          "entry_type": "watch_history"
+        }
+      ],
+      "excluded_entries": [],
+      "date_range": {
+        "start": "2023-12-15T14:30:45",
+        "end": "2026-01-01T10:00:00"
+      },
+      "counts": {
+        "total": 11,
+        "successful": 11,
+        "failed": 0
+      },
+      "warnings": null
+    },
+    {
+      "processing_clock": "2026-01-02T11:00:00",
+      "parser_version": "1.0.0",
+      "entries": [
+        {
+          "title": "naive",
+          "url": "https://www.youtube.com/watch?v=synthetic01",
+          "video_id": "synthetic01",
+          "timestamp": "2023-12-15T14:30:45",
+          "platform": "youtube",
+          "entry_type": "watch_history",
+          "duration": "2:30",
+          "duration_seconds": 150
+        },
+        {
+          "title": "pst",
+          "url": "https://www.youtube.com/watch?v=synthetic02",
+          "video_id": "synthetic02",
+          "timestamp": "2023-12-15T14:30:45",
+          "platform": "youtube",
+          "entry_type": "watch_history",
+          "duration": "2:30",
+          "duration_seconds": 150
+        },
+        {
+          "title": "iso-offset",
+          "url": "https://www.youtube.com/watch?v=synthetic03",
+          "video_id": "synthetic03",
+          "timestamp": "2026-01-02T11:00:00",
+          "platform": "youtube",
+          "entry_type": "watch_history",
+          "duration": "14:30",
+          "duration_seconds": 870
+        },
+        {
+          "title": "iso-z",
+          "url": "https://www.youtube.com/watch?v=synthetic04",
+          "video_id": "synthetic04",
+          "timestamp": "2026-01-02T11:00:00",
+          "platform": "youtube",
+          "entry_type": "watch_history",
+          "duration": "22:30",
+          "duration_seconds": 1350
+        },
+        {
+          "title": "gmt",
+          "url": "https://www.youtube.com/watch?v=synthetic05",
+          "video_id": "synthetic05",
+          "timestamp": "2023-12-15T14:30:45",
+          "platform": "youtube",
+          "entry_type": "watch_history",
+          "duration": "2:30",
+          "duration_seconds": 150
+        },
+        {
+          "title": "numeric-offset",
+          "url": "https://www.youtube.com/watch?v=synthetic06",
+          "video_id": "synthetic06",
+          "timestamp": "2026-01-02T11:00:00",
+          "platform": "youtube",
+          "entry_type": "watch_history",
+          "duration": "2:30",
+          "duration_seconds": 150
+        },
+        {
+          "title": "cst",
+          "url": "https://www.youtube.com/watch?v=synthetic07",
+          "video_id": "synthetic07",
+          "timestamp": "2023-12-15T14:30:45",
+          "platform": "youtube",
+          "entry_type": "watch_history",
+          "duration": "2:30",
+          "duration_seconds": 150
+        },
+        {
+          "title": "missing",
+          "url": "https://www.youtube.com/watch?v=synthetic08",
+          "video_id": "synthetic08",
+          "timestamp": "2026-01-02T11:00:00",
+          "platform": "youtube",
+          "entry_type": "watch_history"
+        },
+        {
+          "title": "empty",
+          "url": "https://www.youtube.com/watch?v=synthetic09",
+          "video_id": "synthetic09",
+          "timestamp": "2026-01-02T11:00:00",
+          "platform": "youtube",
+          "entry_type": "watch_history"
+        },
+        {
+          "title": "unknown",
+          "url": "https://www.youtube.com/watch?v=synthetic10",
+          "video_id": "synthetic10",
+          "timestamp": "2026-01-02T11:00:00",
+          "platform": "youtube",
+          "entry_type": "watch_history"
+        },
+        {
+          "title": "invalid",
+          "url": "https://www.youtube.com/watch?v=synthetic11",
+          "video_id": "synthetic11",
+          "timestamp": "2026-01-02T11:00:00",
+          "platform": "youtube",
+          "entry_type": "watch_history"
+        }
+      ],
+      "excluded_entries": [],
+      "date_range": {
+        "start": "2023-12-15T14:30:45",
+        "end": "2026-01-02T11:00:00"
+      },
+      "counts": {
+        "total": 11,
+        "successful": 11,
+        "failed": 0
+      },
+      "warnings": null
+    }
+  ]
+}

@@ -48,9 +48,7 @@ def test_convert_timestamp_unknown():
     """Test timestamp conversion with 'Unknown' input."""
     parser = HistoryParser("dummy_path", "youtube")
     result = parser._convert_timestamp("Unknown")
-    # Should return current time in ISO format
-    assert isinstance(result, str)
-    assert "T" in result  # ISO format contains 'T'
+    assert result is None
 
 
 def test_convert_timestamp_valid():
@@ -87,10 +85,11 @@ def test_parse_entry_with_missing_timestamp(tmp_path):
 
     parser = HistoryParser(str(test_file), "youtube")
     result = parser.parse()
-    entries = result.entries
-    assert len(entries) == 1
-    assert entries[0]["title"] == "Test Video"
-    assert "T" in entries[0]["timestamp"]  # Should have ISO timestamp
+    assert result.entries == []
+    assert result.failed_entries == 1
+    assert result.excluded_entries[0]["title"] == "Test Video"
+    assert result.excluded_entries[0]["timestamp"] is None
+    assert result.excluded_entries[0]["timestamp_status"] == "missing"
 
 
 def test_parse_entry_with_missing_url(tmp_path):

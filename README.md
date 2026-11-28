@@ -22,7 +22,7 @@ Watch history records observed activity. It does not by itself establish why a r
 
 - **Pattern labels are exploratory.** Outputs from `AdversarialProfiler` and `SuppressionIndex` are heuristic indicators for further investigation. A field named `confidence` is not a calibrated probability of manipulation.
 - **Suppression analysis has implementation limits.** The current [suppression module](rabbitmirror/suppression_index.py) splits ordered entries in half for comparison; its temporal-pattern method is a placeholder that returns an empty result.
-- **Review timestamps before temporal analysis.** The [YouTube parser](rabbitmirror/parsers/youtube_parser.py) can substitute the current time when a timestamp cannot be parsed. Check input quality and parsing results before interpreting timing patterns.
+- **Review timestamp provenance before temporal analysis.** The [YouTube parser](rabbitmirror/parsers/youtube_parser.py) preserves missing/invalid timestamps as excluded evidence rather than substituting the current time. Its established `timestamp` field is local wall time; `timestamp_utc` is populated only for resolved offsets. See the [reproducibility research note](docs/research/timestamp-provenance.md) before comparing times across zones.
 
 Use findings to formulate and test research questions, with the source data, method, and limitations documented alongside the result.
 
@@ -162,6 +162,26 @@ rabbitmirror analyze analyze-suppression your-watch-history.html --period 30 --o
 ```bash
 rabbitmirror analyze simulate your-watch-history.html --duration 30 --output simulated_profile.json
 ```
+
+### Timestamp provenance
+
+Parsing JSON/YAML outputs retain `entries`, `excluded_entries`, and `metadata`.
+Missing or invalid event times are excluded from timestamp-dependent analysis,
+while their original text and exclusion reasons remain available for review.
+CSV/Excel parsing exports and direct analysis files have a neighboring
+`.provenance.json` file containing the complete parsing evidence. Keep that
+companion file with the analysis result. The TUI report and web analysis page
+also provide provenance exports.
+
+`timestamp` remains a local wall-time value for compatibility. Explicit numeric
+offsets and UTC/GMT/Z also produce `timestamp_utc`; abbreviations such as PST/CST
+remain unresolved. Date-only values are marked as date precision. These fields
+do not establish that existing analysis engines handle timezone changes or
+daylight-saving boundaries correctly.
+
+The [timestamp research note](docs/research/timestamp-provenance.md) includes
+the synthetic before/after evidence and reproduction commands. No personal
+watch history is included in the fixtures.
 
 ### Advanced Usage
 

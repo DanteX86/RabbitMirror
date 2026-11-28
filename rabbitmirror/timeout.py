@@ -22,16 +22,21 @@ Design notes (macOS/arm64 friendly):
 This file avoids starting processes at import time; all process usage happens
 inside functions to remain spawn-safe under pytest on macOS.
 """
+
 from __future__ import annotations
 
 import inspect
+import logging
 import multiprocessing as mp
 import queue
 import threading
 import time
 import traceback
 from dataclasses import dataclass
-from typing import Any, Callable, Dict, Optional, Tuple
+from typing import TYPE_CHECKING, Any, Callable, Dict, Optional, Tuple, Union
+
+if TYPE_CHECKING:
+    from multiprocessing.context import ForkContext, SpawnContext
 
 try:
     import signal
@@ -39,6 +44,8 @@ except Exception:  # pragma: no cover - signal not present on some platforms
     signal = None  # type: ignore[assignment]
 
 from .exceptions import CustomTimeoutError
+
+logger = logging.getLogger(__name__)
 
 
 @dataclass
@@ -192,8 +199,10 @@ def run_with_timeout(
             sig = inspect.signature(func)
             if "timeout_token" in sig.parameters and "timeout_token" not in kwargs:
                 kwargs = {**kwargs, "timeout_token": TimeoutToken()}
-        except Exception:
-            pass
+        except (TypeError, ValueError):
+            logger.debug(
+                "Callable signature unavailable for cancellation token", exc_info=True
+            )
         return func(*args, **kwargs)
 
     if mode not in ("auto", "signal", "thread", "process"):
@@ -214,10 +223,12 @@ def run_with_timeout(
             return _run_with_signal_timeout(func, timeout_seconds, *args, **kwargs)
 
     if mode == "thread":
-        q: queue.Queue = queue.Queue(maxsize=1)
+        thread_queue: queue.Queue[TimeoutResult] = queue.Queue(maxsize=1)
         token = TimeoutToken()
         t = threading.Thread(
-            target=_thread_worker, args=(func, args, kwargs, q, token), daemon=True
+            target=_thread_worker,
+            args=(func, args, kwargs, thread_queue, token),
+            daemon=True,
         )
         t.start()
         t.join(timeout_seconds)
@@ -233,28 +244,31 @@ def run_with_timeout(
             )
         # Collect result
         try:
-            res: TimeoutResult = q.get_nowait()
+            res = thread_queue.get_nowait()
         except queue.Empty:
             # Should not happen, but handle defensively
             raise RuntimeError("No result from thread worker")
         if res.ok:
             return res.value
-        assert res.error is not None
+        if res.error is None:
+            raise RuntimeError("Thread worker failed without an exception")
         raise res.error
 
     # process mode
     # Prefer 'fork' on POSIX if available for better pickling compatibility (e.g., local functions)
     # Fallback to 'spawn' (default on macOS) when 'fork' is unavailable.
-    start_method = "spawn"
     try:
         available = mp.get_all_start_methods()
-        if "fork" in available:
-            start_method = "fork"
     except Exception:
-        pass
-    ctx = mp.get_context(start_method)
-    q: mp.Queue = ctx.Queue(maxsize=1)
-    p = ctx.Process(target=_process_worker, args=(func, args, kwargs, q))
+        logger.debug("Unable to list process start methods; using spawn", exc_info=True)
+        available = []
+    ctx: Union[ForkContext, SpawnContext]
+    if "fork" in available:
+        ctx = mp.get_context("fork")
+    else:
+        ctx = mp.get_context("spawn")
+    process_queue = ctx.Queue(maxsize=1)
+    p = ctx.Process(target=_process_worker, args=(func, args, kwargs, process_queue))
     p.daemon = False  # ensure proper cleanup semantics
     p.start()
     p.join(timeout_seconds)
@@ -266,10 +280,10 @@ def run_with_timeout(
         if p.is_alive():
             # As a last resort, try kill() if available (Python 3.7+)
             try:
-                p.kill()  # type: ignore[attr-defined]
+                p.kill()
                 p.join(grace_period)
-            except Exception:
-                pass
+            except (OSError, ValueError):
+                logger.debug("Failed to stop timed-out worker process", exc_info=True)
         raise CustomTimeoutError(
             f"Operation timed out after {timeout_seconds} seconds (process mode)",
             timeout_duration=timeout_seconds,
@@ -277,10 +291,10 @@ def run_with_timeout(
         )
 
     # Retrieve result from queue
-    if q.empty():
+    if process_queue.empty():
         # Worker exited without placing a result; treat as error
         raise RuntimeError("Worker process exited without returning a result")
-    ok, value, tb = q.get()
+    ok, value, tb = process_queue.get()
     if ok:
         return value
     # Re-raise error preserving basic info; original traceback is in tb

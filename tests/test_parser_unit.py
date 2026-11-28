@@ -1,7 +1,6 @@
 import builtins
 import importlib
 import io
-import re
 import types
 
 import pytest
@@ -215,8 +214,10 @@ def test_parse_entry_title_missing_and_invalid_timestamp():
     no_title = FakeEntry(title_text=None, caption_text="2023-12-15 14:30:45")
     assert hp._parse_entry(no_title) is None
 
-    # Title present but invalid timestamp triggers InvalidFormatError branch and fallback to now
+    # Retain the record and invalid raw value without inventing an event time.
     invalid_ts = FakeEntry(title_text="T", href="/u", caption_text="not-a-ts")
     out = hp._parse_entry(invalid_ts)
     assert out["title"] == "T"
-    assert re.match(r"\d{4}-\d{2}-\d{2}T", out["timestamp"]) is not None
+    assert out["timestamp"] is None
+    assert out["timestamp_raw"] == "not-a-ts"
+    assert out["timestamp_status"] == "invalid"
