@@ -4,6 +4,7 @@ Integration tests to verify timeout decorator behavior within the benchmark fram
 without running long or heavy benchmarks. We validate that benchmark utilities can
 execute functions decorated with timeouts and correctly propagate results and errors.
 """
+
 import time
 
 import pytest

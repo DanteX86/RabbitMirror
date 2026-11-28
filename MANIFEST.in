@@ -10,6 +10,9 @@ include Makefile
 
 # Include any template files
 recursive-include rabbitmirror/templates *.html *.md *.css *.js
+recursive-include rabbitmirror/web/templates *.html
+recursive-include rabbitmirror/web/static *.css *.js
+include rabbitmirror/tui.css
 
 # Include test data and fixtures
 recursive-include tests *.py *.json *.html *.yaml

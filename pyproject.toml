@@ -53,8 +53,16 @@ dependencies = [
     "jsonschema",
     "flask",
     "flask-wtf",
+    "flask-login>=0.6.0",
+    "flask-jwt-extended>=4.4.0",
+    "bcrypt>=4.0.0",
     "textual",
     "rich",
+    "sqlalchemy>=2.0.0",
+    "psycopg2-binary>=2.9.0",
+    "redis>=4.5.0",
+    "alembic>=1.10.0",
+    "sqlalchemy-utils>=0.41.0",
 ]
 
 [project.optional-dependencies]
@@ -63,10 +71,13 @@ dev = [
     "pytest-cov>=4.0.0",
     "pytest-mock>=3.10.0",
     "pytest-benchmark>=4.0.0",
+    "matplotlib>=3.5.0",
+    "psutil>=5.9.0",
     "pre-commit>=3.0.0",
     "black>=23.0.0",
     "isort>=5.12.0",
     "flake8>=6.0.0",
+    "pylint>=3.0.0",
     "mypy>=1.5.0",
     "bandit>=1.7.0",
     "safety>=2.0.0",
@@ -97,11 +108,14 @@ Changelog = "https://github.com/DanteX86/RabbitMirror/blob/main/CHANGELOG.md"
 rabbitmirror = "rabbitmirror.cli:main"
 
 [tool.setuptools]
-packages = ["rabbitmirror", "rabbitmirror.web"]
 include-package-data = true
 
+[tool.setuptools.packages.find]
+include = ["rabbitmirror*"]
+
 [tool.setuptools.package-data]
-rabbitmirror = ["templates/*.html", "templates/*.md", "static/css/*.css", "static/js/*.js"]
+rabbitmirror = ["tui.css", "templates/*.html", "templates/*.md", "static/css/*.css", "static/js/*.js"]
+"rabbitmirror.web" = ["templates/*.html", "static/css/*.css", "static/js/*.js"]
 
 [tool.black]
 line-length = 88

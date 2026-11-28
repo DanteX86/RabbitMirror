@@ -267,8 +267,9 @@ def with_circuit_breaker(
 def with_timeout(timeout_seconds: float) -> Callable:
     """Decorator to add timeout protection to functions.
 
-    Uses signal.SIGALRM when running in the main thread; otherwise falls back to a
-    thread-based timeout that does not rely on signals (safe for worker threads).
+    Uses a fractional-resolution signal timer in the main thread when available;
+    otherwise falls back to a daemon thread. A timed-out thread may continue
+    running. Zero disables the timeout and executes in the calling thread.
     """
 
     import threading
@@ -276,13 +277,26 @@ def with_timeout(timeout_seconds: float) -> Callable:
     def decorator(func: Callable) -> Callable:
         @functools.wraps(func)
         def wrapper(*args, **kwargs):
+            if timeout_seconds < 0:
+                raise ValueError("timeout_seconds must be non-negative")
+            if timeout_seconds == 0:
+                return func(*args, **kwargs)
+
             # If we're in the main thread, use signal-based timeout (Unix only)
             try:
                 in_main_thread = threading.current_thread() is threading.main_thread()
             except Exception:
                 in_main_thread = False
 
-            if in_main_thread:
+            has_interval_timer = hasattr(signal, "setitimer") and hasattr(
+                signal, "ITIMER_REAL"
+            )
+            can_use_signal = (
+                in_main_thread
+                and hasattr(signal, "SIGALRM")
+                and (has_interval_timer or float(timeout_seconds).is_integer())
+            )
+            if can_use_signal:
 
                 def timeout_handler(signum, frame):
                     raise CustomTimeoutError(
@@ -293,11 +307,17 @@ def with_timeout(timeout_seconds: float) -> Callable:
 
                 # Set up timeout
                 old_handler = signal.signal(signal.SIGALRM, timeout_handler)
-                signal.alarm(int(timeout_seconds))
                 try:
+                    if has_interval_timer:
+                        signal.setitimer(signal.ITIMER_REAL, timeout_seconds)
+                    else:
+                        signal.alarm(int(timeout_seconds))
                     return func(*args, **kwargs)
                 finally:
-                    signal.alarm(0)
+                    if has_interval_timer:
+                        signal.setitimer(signal.ITIMER_REAL, 0)
+                    else:
+                        signal.alarm(0)
                     signal.signal(signal.SIGALRM, old_handler)
             else:
                 # Fallback: run the function in a helper thread and join with timeout

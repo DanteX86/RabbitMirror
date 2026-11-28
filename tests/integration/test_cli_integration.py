@@ -3,11 +3,14 @@
 import json
 import os
 import subprocess
+import sys
 import tempfile
 from pathlib import Path
 from unittest.mock import MagicMock, patch
 
 import pytest
+
+PROJECT_ROOT = Path(__file__).resolve().parents[2]
 
 
 class TestCLIIntegration:
@@ -52,10 +55,10 @@ class TestCLIIntegration:
         """Test CLI help functionality."""
         # Test main help
         result = subprocess.run(
-            ["python", "-m", "rabbitmirror", "--help"],
+            [sys.executable, "-m", "rabbitmirror", "--help"],
             capture_output=True,
             text=True,
-            cwd="/Users/romulusaugustus/Documents/RabbitMirror",
+            cwd=PROJECT_ROOT,
         )
 
         assert result.returncode == 0
@@ -69,7 +72,7 @@ class TestCLIIntegration:
         # Test config set
         result = subprocess.run(
             [
-                "python",
+                sys.executable,
                 "-m",
                 "rabbitmirror",
                 "config",
@@ -81,7 +84,7 @@ class TestCLIIntegration:
             ],
             capture_output=True,
             text=True,
-            cwd="/Users/romulusaugustus/Documents/RabbitMirror",
+            cwd=PROJECT_ROOT,
         )
 
         # Should succeed or handle gracefully
@@ -93,7 +96,7 @@ class TestCLIIntegration:
         # Test config get
         result = subprocess.run(
             [
-                "python",
+                sys.executable,
                 "-m",
                 "rabbitmirror",
                 "config",
@@ -104,7 +107,7 @@ class TestCLIIntegration:
             ],
             capture_output=True,
             text=True,
-            cwd="/Users/romulusaugustus/Documents/RabbitMirror",
+            cwd=PROJECT_ROOT,
         )
 
         assert result.returncode in [0, 1]
@@ -116,7 +119,7 @@ class TestCLIIntegration:
 
         result = subprocess.run(
             [
-                "python",
+                sys.executable,
                 "-m",
                 "rabbitmirror",
                 "process",
@@ -129,7 +132,7 @@ class TestCLIIntegration:
             ],
             capture_output=True,
             text=True,
-            cwd="/Users/romulusaugustus/Documents/RabbitMirror",
+            cwd=PROJECT_ROOT,
         )
 
         # Command should execute (may fail due to implementation details)
@@ -144,7 +147,7 @@ class TestCLIIntegration:
         """Test CLI analyze command integration."""
         result = subprocess.run(
             [
-                "python",
+                sys.executable,
                 "-m",
                 "rabbitmirror",
                 "analyze",
@@ -155,7 +158,7 @@ class TestCLIIntegration:
             ],
             capture_output=True,
             text=True,
-            cwd="/Users/romulusaugustus/Documents/RabbitMirror",
+            cwd=PROJECT_ROOT,
         )
 
         # Should execute without critical errors
@@ -188,7 +191,7 @@ class TestCLIIntegration:
         # Test batch processing
         result = subprocess.run(
             [
-                "python",
+                sys.executable,
                 "-m",
                 "rabbitmirror",
                 "process",
@@ -199,7 +202,7 @@ class TestCLIIntegration:
             ],
             capture_output=True,
             text=True,
-            cwd="/Users/romulusaugustus/Documents/RabbitMirror",
+            cwd=PROJECT_ROOT,
         )
 
         # Should handle batch processing
@@ -215,7 +218,7 @@ class TestCLIIntegration:
 
             result = subprocess.run(
                 [
-                    "python",
+                    sys.executable,
                     "-m",
                     "rabbitmirror",
                     "process",
@@ -228,7 +231,7 @@ class TestCLIIntegration:
                 ],
                 capture_output=True,
                 text=True,
-                cwd="/Users/romulusaugustus/Documents/RabbitMirror",
+                cwd=PROJECT_ROOT,
             )
 
             # Should handle each format
@@ -238,7 +241,7 @@ class TestCLIIntegration:
         """Test CLI verbose output functionality."""
         result = subprocess.run(
             [
-                "python",
+                sys.executable,
                 "-m",
                 "rabbitmirror",
                 "process",
@@ -250,7 +253,7 @@ class TestCLIIntegration:
             ],
             capture_output=True,
             text=True,
-            cwd="/Users/romulusaugustus/Documents/RabbitMirror",
+            cwd=PROJECT_ROOT,
         )
 
         # Should handle verbose mode
@@ -261,7 +264,7 @@ class TestCLIIntegration:
         # Test with non-existent input file
         result = subprocess.run(
             [
-                "python",
+                sys.executable,
                 "-m",
                 "rabbitmirror",
                 "process",
@@ -272,7 +275,7 @@ class TestCLIIntegration:
             ],
             capture_output=True,
             text=True,
-            cwd="/Users/romulusaugustus/Documents/RabbitMirror",
+            cwd=PROJECT_ROOT,
         )
 
         # Should fail gracefully
@@ -285,7 +288,7 @@ class TestCLIIntegration:
         """Test CLI integration with configuration files."""
         result = subprocess.run(
             [
-                "python",
+                sys.executable,
                 "-m",
                 "rabbitmirror",
                 "process",
@@ -298,7 +301,7 @@ class TestCLIIntegration:
             ],
             capture_output=True,
             text=True,
-            cwd="/Users/romulusaugustus/Documents/RabbitMirror",
+            cwd=PROJECT_ROOT,
         )
 
         # Should use configuration file
@@ -310,7 +313,7 @@ class TestCLIIntegration:
 
         result = subprocess.run(
             [
-                "python",
+                sys.executable,
                 "-m",
                 "rabbitmirror",
                 "process",
@@ -321,7 +324,7 @@ class TestCLIIntegration:
             ],
             capture_output=True,
             text=True,
-            cwd="/Users/romulusaugustus/Documents/RabbitMirror",
+            cwd=PROJECT_ROOT,
         )
 
         # Should create output directory if needed
@@ -334,7 +337,7 @@ class TestCLIIntegration:
         for level in log_levels:
             result = subprocess.run(
                 [
-                    "python",
+                    sys.executable,
                     "-m",
                     "rabbitmirror",
                     "process",
@@ -347,7 +350,7 @@ class TestCLIIntegration:
                 ],
                 capture_output=True,
                 text=True,
-                cwd="/Users/romulusaugustus/Documents/RabbitMirror",
+                cwd=PROJECT_ROOT,
             )
 
             # Should handle different log levels
@@ -357,7 +360,7 @@ class TestCLIIntegration:
         """Test CLI parallel processing options."""
         result = subprocess.run(
             [
-                "python",
+                sys.executable,
                 "-m",
                 "rabbitmirror",
                 "process",
@@ -370,7 +373,7 @@ class TestCLIIntegration:
             ],
             capture_output=True,
             text=True,
-            cwd="/Users/romulusaugustus/Documents/RabbitMirror",
+            cwd=PROJECT_ROOT,
         )
 
         # Should handle parallel processing
@@ -380,7 +383,7 @@ class TestCLIIntegration:
         """Test CLI memory usage optimization flags."""
         result = subprocess.run(
             [
-                "python",
+                sys.executable,
                 "-m",
                 "rabbitmirror",
                 "process",
@@ -393,7 +396,7 @@ class TestCLIIntegration:
             ],
             capture_output=True,
             text=True,
-            cwd="/Users/romulusaugustus/Documents/RabbitMirror",
+            cwd=PROJECT_ROOT,
         )
 
         # Should handle memory optimization
@@ -403,7 +406,7 @@ class TestCLIIntegration:
         """Test CLI plugin system integration."""
         result = subprocess.run(
             [
-                "python",
+                sys.executable,
                 "-m",
                 "rabbitmirror",
                 "process",
@@ -416,7 +419,7 @@ class TestCLIIntegration:
             ],
             capture_output=True,
             text=True,
-            cwd="/Users/romulusaugustus/Documents/RabbitMirror",
+            cwd=PROJECT_ROOT,
         )
 
         # Should handle plugin system
@@ -427,11 +430,11 @@ class TestCLIIntegration:
         # This test would require mocking user input
         # For now, just test that interactive mode is recognized
         result = subprocess.run(
-            ["python", "-m", "rabbitmirror", "--interactive"],
+            [sys.executable, "-m", "rabbitmirror", "--interactive"],
             capture_output=True,
             text=True,
             timeout=5,
-            cwd="/Users/romulusaugustus/Documents/RabbitMirror",
+            cwd=PROJECT_ROOT,
         )
 
         # Should recognize interactive mode (may timeout or fail)
@@ -440,10 +443,10 @@ class TestCLIIntegration:
     def test_cli_version_command(self):
         """Test CLI version command."""
         result = subprocess.run(
-            ["python", "-m", "rabbitmirror", "--version"],
+            [sys.executable, "-m", "rabbitmirror", "--version"],
             capture_output=True,
             text=True,
-            cwd="/Users/romulusaugustus/Documents/RabbitMirror",
+            cwd=PROJECT_ROOT,
         )
 
         # Should show version information
@@ -465,7 +468,7 @@ class TestCLIIntegration:
 
         result = subprocess.run(
             [
-                "python",
+                sys.executable,
                 "-m",
                 "rabbitmirror",
                 "process",
@@ -475,7 +478,7 @@ class TestCLIIntegration:
             capture_output=True,
             text=True,
             env=env,
-            cwd="/Users/romulusaugustus/Documents/RabbitMirror",
+            cwd=PROJECT_ROOT,
         )
 
         # Should use environment variables
@@ -496,7 +499,7 @@ class TestCLIIntegration:
         # process management and signal handling
         result = subprocess.run(
             [
-                "python",
+                sys.executable,
                 "-m",
                 "rabbitmirror",
                 "process",
@@ -508,7 +511,7 @@ class TestCLIIntegration:
             capture_output=True,
             text=True,
             timeout=10,
-            cwd="/Users/romulusaugustus/Documents/RabbitMirror",
+            cwd=PROJECT_ROOT,
         )
 
         # Should handle signals gracefully
@@ -518,7 +521,7 @@ class TestCLIIntegration:
         """Test CLI performance monitoring features."""
         result = subprocess.run(
             [
-                "python",
+                sys.executable,
                 "-m",
                 "rabbitmirror",
                 "process",
@@ -531,7 +534,7 @@ class TestCLIIntegration:
             ],
             capture_output=True,
             text=True,
-            cwd="/Users/romulusaugustus/Documents/RabbitMirror",
+            cwd=PROJECT_ROOT,
         )
 
         # Should handle performance monitoring
@@ -541,7 +544,7 @@ class TestCLIIntegration:
         """Test CLI integration with web server components."""
         result = subprocess.run(
             [
-                "python",
+                sys.executable,
                 "-m",
                 "rabbitmirror",
                 "web",
@@ -554,7 +557,7 @@ class TestCLIIntegration:
             capture_output=True,
             text=True,
             timeout=5,
-            cwd="/Users/romulusaugustus/Documents/RabbitMirror",
+            cwd=PROJECT_ROOT,
         )
 
         # Should handle web server startup

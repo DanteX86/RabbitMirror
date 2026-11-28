@@ -13,22 +13,22 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest]
+        os: [ubuntu-24.04]
         python-version: ["3.9", "3.11", "3.12"]
 
     steps:
     - uses: actions/checkout@v4
 
     - name: Set up Python ${{ matrix.python-version }}
-      uses: actions/setup-python@v4
+      uses: actions/setup-python@v7
       with:
         python-version: ${{ matrix.python-version }}
 
     - name: Cache pip dependencies
-      uses: actions/cache@v3
+      uses: actions/cache@v4
       with:
         path: ~/.cache/pip
-        key: ${{ runner.os }}-pip-${{ hashFiles('**/requirements.txt') }}
+        key: ${{ runner.os }}-pip-${{ hashFiles('requirements*.txt', 'pyproject.toml') }}
         restore-keys: |
           ${{ runner.os }}-pip-
 
@@ -52,7 +52,7 @@ jobs:
         pytest --cov=rabbitmirror --cov-report=xml --cov-report=term-missing -v
 
     - name: Upload coverage to Codecov
-      if: matrix.os == 'ubuntu-latest' && matrix.python-version == '3.11'
+      if: matrix.os == 'ubuntu-24.04' && matrix.python-version == '3.11'
       uses: codecov/codecov-action@v3
       with:
         file: ./coverage.xml
@@ -61,14 +61,14 @@ jobs:
         fail_ci_if_error: false
 
   integration-test:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     needs: test
 
     steps:
     - uses: actions/checkout@v4
 
     - name: Set up Python 3.11
-      uses: actions/setup-python@v4
+      uses: actions/setup-python@v7
       with:
         python-version: "3.11"
 
@@ -99,4 +99,4 @@ jobs:
     - name: Test package imports
       run: |
         python -c "import rabbitmirror; print(f'RabbitMirror v{rabbitmirror.__version__} imported successfully')"
-        python -c "from rabbitmirror import HistoryParser, ClusterEngine, ConfigManager"
+        python -c "from rabbitmirror.parser import HistoryParser; from rabbitmirror.cluster_engine import ClusterEngine; from rabbitmirror.config_manager import ConfigManager"

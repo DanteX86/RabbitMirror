@@ -5,6 +5,48 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Fixed — 2026-11-28
+
+- Repair CI setup by selecting Ubuntu 24.04 for the supported Python matrix,
+  quoting Python versions, updating setup/cache/artifact actions, installing
+  the development dependencies actually used by the checks, and testing the
+  public modules at their real import paths.
+- Resolve the reported type errors with typed SQLAlchemy mappings, explicit
+  optional Redis clients, correct parser registration, timeout queue/context
+  types, and corrected CLI/TUI API calls. Database table and index definitions
+  are preserved.
+- Include parser/database subpackages, web templates/static files, and the TUI
+  stylesheet in built distributions. Restore synthetic fixtures and web
+  templates that were excluded by the broad HTML ignore rule. Replace
+  developer-specific paths in TUI and CLI integration tests.
+- YouTube parser version 1.0.1 preserves raw timestamps, parsing status,
+  timezone evidence, UTC instants when established, and source precision.
+  Missing or invalid timestamps never acquire the processing clock. Excluded
+  records, counts, and warnings remain available in provenance exports.
+- Keep the established local wall-time `timestamp` field for compatibility;
+  global ordering across timezones/daylight-saving changes remains outside
+  this repair. Date-only midnight representations are explicitly marked.
+- Stop treating timestamp/title clock text as video-duration metadata.
+- Make fractional legacy timeout deadlines interrupt correctly, preserve the
+  platform/thread fallback, and require the regression to verify interruption.
+- Fix SQLite expiration comparisons and replacement of existing cache keys.
+  Cache payloads now use JSON only. Existing JSON and text entries remain
+  compatible; legacy pickle entries are ignored and must be recomputed.
+  Arbitrary Python objects are no longer accepted as cache values.
+- Preserve complete parsing provenance alongside analysis outputs and tabular
+  exports, and surface exclusions in CLI, TUI, and web workflows.
+
+### Research evidence
+
+- Add a public, synthetic timestamp fixture, before/after results with source
+  hashes, and a reproduction runner. See
+  [Research note 001](docs/research/timestamp-provenance.md).
+- Add real SQLite persistence, safe-cache, parser boundary, export-provenance,
+  and TUI workflow regressions. This maintenance work does not validate the
+  separate behavioral inference algorithms or constitute a model benchmark.
+
 ## [1.0.0] - 2025-07-14
 
 ### Added

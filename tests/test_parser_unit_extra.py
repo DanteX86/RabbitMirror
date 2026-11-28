@@ -1,15 +1,13 @@
-import re
-
 from rabbitmirror.parser import HistoryParser
 
 
-def test_convert_timestamp_unknown_returns_now():
+def test_convert_timestamp_unknown_preserves_missing_time():
     hp = HistoryParser(file_path="/tmp/nowhere.html")
     out = hp._convert_timestamp("Unknown")
-    assert re.match(r"\d{4}-\d{2}-\d{2}T", out)
+    assert out is None
 
 
-def test_parse_entry_no_caption_uses_now_timestamp():
+def test_parse_entry_no_caption_preserves_missing_timestamp():
     hp = HistoryParser(file_path="/tmp/nowhere.html")
 
     class _Entry:
@@ -35,4 +33,6 @@ def test_parse_entry_no_caption_uses_now_timestamp():
 
     out = hp._parse_entry(_Entry())
     assert out["title"] == "Z"
-    assert re.match(r"\d{4}-\d{2}-\d{2}T", out["timestamp"]) is not None
+    assert out["timestamp"] is None
+    assert out["timestamp_raw"] is None
+    assert out["timestamp_status"] == "missing"

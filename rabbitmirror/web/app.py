@@ -1,9 +1,13 @@
+from __future__ import annotations
+
+import json
 import os
 import sys
-import tempfile
 import traceback
 from datetime import datetime
+from io import BytesIO
 from pathlib import Path
+from types import SimpleNamespace
 
 from flask import Flask, flash, redirect, render_template, request, send_file, url_for
 from werkzeug.utils import secure_filename
@@ -19,6 +23,7 @@ from rabbitmirror.cluster_engine import ClusterEngine  # noqa: E402
 from rabbitmirror.exceptions import SecurityError  # noqa: E402
 from rabbitmirror.export_formatter import ExportFormatter  # noqa: E402
 from rabbitmirror.parser import HistoryParser  # noqa: E402
+from rabbitmirror.provenance import parser_export_payload  # noqa: E402
 from rabbitmirror.suppression_index import SuppressionIndex  # noqa: E402
 from rabbitmirror.symbolic_logger import SymbolicLogger  # noqa: E402
 from rabbitmirror.trend_analyzer import TrendAnalyzer  # noqa: E402
@@ -69,6 +74,7 @@ _symbolic_logger = SymbolicLogger()
 
 app = Flask(__name__)
 app.config["UPLOAD_FOLDER"] = "static/uploads"
+app.config["EXPORT_FOLDER"] = str(Path(__file__).resolve().parents[2] / "exports")
 app.config["MAX_CONTENT_LENGTH"] = security_config.max_file_size  # 100MB max file size
 app.secret_key = os.environ.get(
     "SECRET_KEY", "your-secret-key-here"
@@ -86,6 +92,32 @@ def get_client_ip() -> str:
 
 def allowed_file(filename):
     return "." in filename and filename.rsplit(".", 1)[1].lower() in ALLOWED_EXTENSIONS
+
+
+def _uploaded_history_payload(filename):
+    """Parse an upload and retain the shared provenance contract."""
+    filepath = os.path.join(app.config["UPLOAD_FOLDER"], filename)
+    result = HistoryParser(filepath).parse()
+    # Retain compatibility with legacy list/dict parser adapters. Normal parser
+    # results already contain the authoritative source and exclusion counts.
+    if isinstance(result, list):
+        result = SimpleNamespace(
+            entries=result,
+            total_entries=len(result),
+            successful_entries=len(result),
+            failed_entries=0,
+        )
+    elif isinstance(result, dict):
+        entries = next(
+            (
+                result[key]
+                for key in ("entries", "videos", "items", "data")
+                if isinstance(result.get(key), list)
+            ),
+            [],
+        )
+        result = SimpleNamespace(**{**result, "entries": entries})
+    return parser_export_payload(result)
 
 
 @app.route("/", methods=["GET", "POST"])
@@ -147,27 +179,8 @@ def upload_file():
 @app.route("/analyze/<filename>")
 def analyze_file(filename):
     try:
-        filepath = os.path.join(app.config["UPLOAD_FOLDER"], filename)
-
-        # Parse the watch history file
-        parser = HistoryParser(filepath)
-        watch_history = parser.parse()
-
-        # Normalize to a list of entries for template slicing
-        entries = []
-        if isinstance(watch_history, list):
-            entries = watch_history
-        elif hasattr(watch_history, "entries") and isinstance(
-            watch_history.entries, list
-        ):
-            entries = watch_history.entries
-        elif isinstance(watch_history, dict):
-            for key in ("entries", "videos", "items", "data"):
-                val = watch_history.get(key)
-                if isinstance(val, list):
-                    entries = val
-                    break
-        entries = entries or []
+        provenance = _uploaded_history_payload(filename)
+        entries = provenance["entries"]
 
         # Perform trend analysis
         trend_analyzer = TrendAnalyzer()
@@ -201,6 +214,8 @@ def analyze_file(filename):
             "raw_data": entries[:100],  # Show first 100 entries
             # Provide template-friendly aliases used by legacy templates/tests
             "videos": entries,
+            "excluded_entries": provenance["excluded_entries"],
+            "provenance": provenance,
         }
 
         # Pass both namespaced and top-level contexts to satisfy legacy templates/tests
@@ -218,19 +233,17 @@ def analyze_file(filename):
 @app.route("/export/\u003cfilename\u003e/\u003cformat\u003e")
 def export_analysis(filename, format):
     try:
-        filepath = os.path.join(app.config["UPLOAD_FOLDER"], filename)
-
-        # Parse the watch history file
-        parser = HistoryParser(filepath)
-        watch_history = parser.parse()
-        entries = getattr(watch_history, "entries", watch_history)
+        provenance = _uploaded_history_payload(filename)
+        entries = provenance["entries"]
 
         # Perform analysis
         trend_analyzer = TrendAnalyzer()
         analysis_results = trend_analyzer.analyze_trends(entries)
+        if format in {"json", "yaml"}:
+            analysis_results["provenance"] = provenance
 
         # Export the results using ExportFormatter API
-        exports_dir = Path(__file__).resolve().parents[2] / "exports"
+        exports_dir = Path(app.config["EXPORT_FOLDER"])
         export_formatter = ExportFormatter(output_dir=str(exports_dir))
         base_name = Path(filename).stem + "_analysis"
         exported_path = export_formatter.export_data(
@@ -239,15 +252,43 @@ def export_analysis(filename, format):
 
         # Build a readable download name
         timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
-        download_name = f"analysis_{Path(filename).stem}_{format}_{timestamp}.{format}"
-        return send_file(
+        extension = "xlsx" if format == "excel" else format
+        download_name = (
+            f"analysis_{Path(filename).stem}_{format}_{timestamp}.{extension}"
+        )
+        response = send_file(
             exported_path,
             as_attachment=True,
             download_name=download_name,
         )
+        if format in {"csv", "excel"}:
+            response.headers["Link"] = (
+                f'<{url_for("export_provenance", filename=filename)}>; '
+                'rel="describedby"; type="application/json"'
+            )
+        return response
 
     except Exception as e:
         error_msg = f"Error exporting analysis: {str(e)}"
+        logger.exception(error_msg)
+        flash(error_msg)
+        return redirect(url_for("analyze_file", filename=filename))
+
+
+@app.route("/export/<filename>/provenance.json")
+def export_provenance(filename):
+    """Download complete parser evidence alongside a tabular analysis export."""
+    try:
+        provenance = _uploaded_history_payload(filename)
+        content = json.dumps(provenance, indent=2, ensure_ascii=False).encode("utf-8")
+        return send_file(
+            BytesIO(content),
+            mimetype="application/json",
+            as_attachment=True,
+            download_name=f"{Path(filename).stem}.provenance.json",
+        )
+    except Exception as e:
+        error_msg = f"Error exporting provenance: {str(e)}"
         logger.exception(error_msg)
         flash(error_msg)
         return redirect(url_for("analyze_file", filename=filename))
@@ -287,7 +328,7 @@ def add_security_headers(response):
     try:
         for header, value in getattr(security_config, "security_headers", {}).items():
             response.headers[header] = value
-    except Exception as exc:  # nosec B110 - log unexpected failures applying headers
+    except Exception as exc:
         logger.exception("failed to add base security headers: %s", exc)
     return response
 

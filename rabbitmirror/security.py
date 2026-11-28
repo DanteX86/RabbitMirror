@@ -71,8 +71,8 @@ class SecurityConfig:
 
         # Path security
         self.allowed_directories = {
-            "/tmp",
-            "/var/tmp",
+            "/tmp",  # nosec B108 # allowlist entry; no file is created here
+            "/var/tmp",  # nosec B108 # allowlist entry; no file is created here
             "/private/var/folders",
             "uploads",
             "exports",

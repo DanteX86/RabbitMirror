@@ -2,7 +2,7 @@
 
 import importlib
 import re
-from datetime import datetime
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, Dict, List, Optional, Union
 
@@ -22,7 +22,7 @@ class YouTubeParser(BaseParser):
 
     PLATFORM_NAME = "youtube"
     SUPPORTED_FORMATS = [".html", ".htm"]
-    VERSION = "1.0.0"
+    VERSION = "1.0.1"
 
     def validate_format(self, file_path: Union[str, Path]) -> bool:
         """
@@ -123,17 +123,8 @@ class YouTubeParser(BaseParser):
 
             # Extract timestamp
             timestamp_element = raw_entry.find("div", class_="mdl-typography--caption")
-            timestamp_raw = (
-                timestamp_element.get_text(strip=True)
-                if timestamp_element
-                else "Unknown"
-            )
-
-            # Convert timestamp
-            try:
-                timestamp = self._convert_youtube_timestamp(timestamp_raw)
-            except InvalidFormatError:
-                timestamp = datetime.now().isoformat()
+            timestamp_raw = timestamp_element.get_text() if timestamp_element else None
+            timestamp_fields = self._timestamp_fields(timestamp_raw)
 
             # Extract channel name if available
             channel_name = self._extract_channel_name(raw_entry)
@@ -141,13 +132,13 @@ class YouTubeParser(BaseParser):
             # Extract additional metadata
             metadata = self._extract_metadata(raw_entry)
 
-            entry = {
+            entry: Dict[str, Any] = {
                 "title": title,
                 "url": url,
                 "video_id": video_id,
-                "timestamp": timestamp,
                 "platform": self.PLATFORM_NAME,
                 "entry_type": "watch_history",
+                **timestamp_fields,
             }
 
             # Add optional fields
@@ -226,7 +217,7 @@ class YouTubeParser(BaseParser):
         Returns:
             Dictionary of metadata
         """
-        metadata = {}
+        metadata: Dict[str, Any] = {}
 
         # Look for watched/removed indicators
         text_content = entry_element.get_text().lower()
@@ -236,9 +227,18 @@ class YouTubeParser(BaseParser):
         elif "removed" in text_content or "deleted" in text_content:
             metadata["status"] = "removed"
 
-        # Extract duration if available
-        duration_pattern = r"(\d+):(\d+)"
-        match = re.search(duration_pattern, entry_element.get_text())
+        # A clock in the timestamp (or title) is not a video duration. Only
+        # parse explicitly labelled duration metadata when it is present.
+        duration_element = entry_element.select_one(
+            ".duration, .video-duration, [data-duration]"
+        )
+        duration_text = (
+            duration_element.get("data-duration")
+            or duration_element.get_text(strip=True)
+            if duration_element is not None
+            else ""
+        )
+        match = re.fullmatch(r"(\d+):([0-5]\d)", duration_text)
         if match:
             minutes, seconds = match.groups()
             metadata["duration"] = f"{minutes}:{seconds}"
@@ -246,7 +246,7 @@ class YouTubeParser(BaseParser):
 
         return metadata
 
-    def _convert_youtube_timestamp(self, timestamp_str: str) -> str:
+    def _convert_youtube_timestamp(self, timestamp_str: str) -> Optional[str]:
         """
         Convert YouTube timestamp to ISO format.
 
@@ -254,10 +254,87 @@ class YouTubeParser(BaseParser):
             timestamp_str: Raw timestamp string
 
         Returns:
-            ISO format timestamp string
+            Local wall-time ISO string, or None when the timestamp is missing.
+            Use the entry's timestamp_utc for a resolved instant. Invalid values
+            raise InvalidFormatError; processing time is never an event time.
         """
-        if timestamp_str == "Unknown" or not timestamp_str.strip():
-            return datetime.now().isoformat()
+        fields = self._timestamp_fields(timestamp_str)
+        if fields["timestamp_status"] == "invalid":
+            raise InvalidFormatError(
+                f"Invalid YouTube timestamp format: {timestamp_str}",
+                file_path=str(self.config.file_path),
+                error_code="INVALID_TIMESTAMP_FORMAT",
+            )
+        return fields["timestamp"]
+
+    def _timestamp_fields(self, timestamp_raw: Optional[str]) -> Dict[str, Any]:
+        """Preserve timestamp evidence without guessing an offset or event time.
+
+        ``timestamp`` retains the historical local wall-time representation.
+        An explicit numeric offset or UTC/GMT/Z additionally yields
+        ``timestamp_utc``. Other abbreviations are retained but unresolved: an
+        abbreviation alone does not establish the export's geographic zone.
+        """
+        fields: Dict[str, Any] = {
+            "timestamp": None,
+            "timestamp_raw": timestamp_raw,
+            "timestamp_status": "missing",
+            "timestamp_timezone": None,
+            "timestamp_timezone_status": "unspecified",
+            "timestamp_utc": None,
+            "timestamp_precision": None,
+        }
+        value = timestamp_raw.strip() if timestamp_raw is not None else ""
+        if not value or value.casefold() == "unknown":
+            return fields
+
+        fields["timestamp_status"] = "invalid"
+        parsed: Optional[datetime] = None
+        precision = "second"
+
+        # Parse ISO values first so numeric offsets and fractions survive. The
+        # explicit grammar gives Python 3.9+ the same accepted input formats.
+        iso_pattern = (
+            r"\d{4}-\d{2}-\d{2}(?:[T ]\d{2}:\d{2}"
+            r"(?::\d{2}(?:\.\d{1,6})?)?(?:Z|[+-]\d{2}:?\d{2})?)?"
+        )
+        if re.fullmatch(iso_pattern, value):
+            try:
+                iso_value = re.sub(r"([+-]\d{2})(\d{2})$", r"\1:\2", value)
+                iso_value = re.sub(
+                    r"\.(\d{1,6})",
+                    lambda match: "." + match.group(1).ljust(6, "0"),
+                    iso_value,
+                )
+                parsed = datetime.fromisoformat(iso_value.replace("Z", "+00:00"))
+            except ValueError:
+                pass
+            if len(value) == 10:
+                precision = "date"
+            elif "." in value:
+                precision = "subsecond"
+            elif re.match(r"^\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}(?:Z|[+-]|$)", value):
+                precision = "minute"
+
+        zone_match = re.search(r"(Z|[+-]\d{2}:?\d{2})$", value)
+        if parsed is not None and parsed.tzinfo is not None and zone_match:
+            fields["timestamp_timezone"] = zone_match.group(1)
+            if zone_match.group(1) != "Z" and not re.fullmatch(
+                r"[+-](?:[01]\d|2[0-3]):?[0-5]\d", zone_match.group(1)
+            ):
+                return fields
+            fields["timestamp_timezone_status"] = "explicit_offset"
+
+        # Non-ISO Takeout formats may carry a separate timezone suffix. AM/PM
+        # is part of the clock, not a timezone abbreviation.
+        timestamp_clean = value
+        zone_suffix = re.search(r"\s+([A-Z]{2,5}|[+-]\d{2}:?\d{2})$", value)
+        zone = None
+        if parsed is None and zone_suffix and zone_suffix.group(1) not in {"AM", "PM"}:
+            zone = zone_suffix.group(1)
+            timestamp_clean = value[: zone_suffix.start()].rstrip()
+            fields["timestamp_timezone"] = zone
+            fields["timestamp_timezone_status"] = "unresolved_abbreviation"
 
         # YouTube timestamp formats
         formats = [
@@ -271,22 +348,40 @@ class YouTubeParser(BaseParser):
             "%Y-%m-%d",  # 2023-12-15
         ]
 
-        # Clean timestamp string (remove timezone abbreviations)
-        timestamp_clean = re.sub(r"\s+[A-Z]{3}$", "", timestamp_str)
+        if parsed is None:
+            for fmt in formats:
+                try:
+                    parsed = datetime.strptime(timestamp_clean, fmt)
+                    precision = "date" if fmt == "%Y-%m-%d" else "second"
+                    break
+                except ValueError:
+                    continue
 
-        for fmt in formats:
+        if parsed is None:
+            return fields
+
+        if zone in {"UTC", "GMT"}:
+            parsed = parsed.replace(tzinfo=timezone.utc)
+            fields["timestamp_timezone_status"] = "explicit_offset"
+        elif zone and re.fullmatch(r"[+-]\d{2}:?\d{2}", zone):
             try:
-                dt = datetime.strptime(timestamp_clean, fmt)
-                return dt.isoformat()
+                parsed = parsed.replace(tzinfo=datetime.strptime(zone, "%z").tzinfo)
+                fields["timestamp_timezone_status"] = "explicit_offset"
             except ValueError:
-                continue
+                return fields
 
-        # If all formats fail, raise error
-        raise InvalidFormatError(
-            f"Invalid YouTube timestamp format: {timestamp_str}",
-            file_path=str(self.config.file_path),
-            error_code="INVALID_TIMESTAMP_FORMAT",
-        )
+        if parsed.tzinfo is not None:
+            try:
+                fields["timestamp_utc"] = parsed.astimezone(timezone.utc).isoformat()
+            except (OverflowError, ValueError):
+                # A valid local date can map outside datetime's UTC range.
+                # Keep the original evidence as an invalid/unsupported record.
+                return fields
+
+        fields["timestamp"] = parsed.replace(tzinfo=None).isoformat()
+        fields["timestamp_status"] = "parsed"
+        fields["timestamp_precision"] = precision
+        return fields
 
     def get_format_info(self) -> Dict[str, Any]:
         """

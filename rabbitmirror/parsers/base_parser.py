@@ -2,7 +2,7 @@
 
 import logging
 from abc import ABC, abstractmethod
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import datetime
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Union
@@ -64,6 +64,9 @@ class ParserResult:
     date_range: Optional[Dict[str, str]] = None
     categories: Optional[List[str]] = None
     warnings: Optional[List[str]] = None
+    # Parsed records without a usable event time stay available for audit, but
+    # do not enter analyses that require timestamps. Counts include exclusions.
+    excluded_entries: List[Dict[str, Any]] = field(default_factory=list)
 
     def __len__(self) -> int:
         """Number of parsed entries (for convenience in aggregations)."""
@@ -177,12 +180,33 @@ class BaseParser(ABC):
 
             # Process entries
             processed_entries = []
+            excluded_entries = []
             failed_count = 0
 
             for i, raw_entry in enumerate(entries):
                 try:
                     parsed_entry = self._parse_entry(raw_entry)
                     if parsed_entry:
+                        timestamp_status = parsed_entry.get("timestamp_status")
+                        if timestamp_status in {"missing", "invalid"}:
+                            parsed_entry["exclusion_reason"] = (
+                                f"{timestamp_status}_timestamp"
+                            )
+                            if not self.config.skip_invalid_entries:
+                                raise InvalidFormatError(
+                                    f"Entry {i} has a {timestamp_status} timestamp",
+                                    file_path=str(file_path),
+                                    error_code="INVALID_TIMESTAMP_FORMAT",
+                                )
+                            excluded_entries.append(parsed_entry)
+                            failed_count += 1
+                            if self.config.log_errors:
+                                self.logger.warning(
+                                    "Excluded entry %s: %s timestamp; raw record retained",
+                                    i,
+                                    timestamp_status,
+                                )
+                            continue
                         # Normalize entry if configured
                         if self.config.normalize_timestamps:
                             parsed_entry = self._normalize_entry(parsed_entry)
@@ -208,6 +232,37 @@ class BaseParser(ABC):
             # Calculate processing time
             processing_time = (datetime.now() - start_time).total_seconds()
 
+            warnings = []
+            if excluded_entries:
+                warnings.append(
+                    f"Excluded {len(excluded_entries)} entries with missing or invalid "
+                    "event timestamps; original records are in excluded_entries."
+                )
+            unresolved_count = sum(
+                entry.get("timestamp_timezone_status")
+                in {"unspecified", "unresolved_abbreviation"}
+                for entry in processed_entries
+            )
+            if unresolved_count:
+                warnings.append(
+                    f"{unresolved_count} entries have no resolved UTC offset; "
+                    "timestamp values are local wall times, not verified instants."
+                )
+            if any(entry.get("timestamp_utc") for entry in processed_entries):
+                warnings.append(
+                    "timestamp retains local wall time for compatibility; use "
+                    "timestamp_utc for resolved instant comparisons."
+                )
+            date_only_count = sum(
+                entry.get("timestamp_precision") == "date"
+                for entry in processed_entries
+            )
+            if date_only_count:
+                warnings.append(
+                    f"{date_only_count} entries specify only a date; midnight in "
+                    "timestamp is a representation, not an observed time of day."
+                )
+
             # Create result
             result = ParserResult(
                 entries=processed_entries,
@@ -221,6 +276,8 @@ class BaseParser(ABC):
                 encoding_used=getattr(self, "_encoding_used", "utf-8"),
                 date_range=self._calculate_date_range(processed_entries),
                 categories=self._extract_categories(processed_entries),
+                warnings=warnings or None,
+                excluded_entries=excluded_entries,
             )
 
             return result

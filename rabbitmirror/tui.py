@@ -4,12 +4,14 @@ Modern, interactive TUI using Textual framework
 """
 
 import asyncio
+import json
 import os
 import sys
 import time
+from collections import Counter
 from datetime import datetime
 from pathlib import Path
-from typing import Any, Dict, Optional
+from typing import Any, Dict, List, Optional
 
 from textual.app import App, ComposeResult
 from textual.binding import Binding
@@ -38,7 +40,9 @@ try:
     from .config_manager import ConfigManager
     from .dashboard_generator import DashboardGenerator
     from .parser import HistoryParser
+    from .parsers.base_parser import ParserResult
     from .profile_simulator import ProfileSimulator
+    from .provenance import parser_export_payload
     from .suppression_index import SuppressionIndex
     from .symbolic_logger import SymbolicLogger
     from .trend_analyzer import TrendAnalyzer
@@ -50,7 +54,9 @@ except ImportError:
     from rabbitmirror.config_manager import ConfigManager
     from rabbitmirror.dashboard_generator import DashboardGenerator
     from rabbitmirror.parser import HistoryParser
+    from rabbitmirror.parsers.base_parser import ParserResult
     from rabbitmirror.profile_simulator import ProfileSimulator
+    from rabbitmirror.provenance import parser_export_payload
     from rabbitmirror.suppression_index import SuppressionIndex
     from rabbitmirror.symbolic_logger import SymbolicLogger
     from rabbitmirror.trend_analyzer import TrendAnalyzer
@@ -259,7 +265,7 @@ class ResultsViewer(ModalScreen):
 class RabbitMirrorTUI(App):
     """Main Terminal User Interface for RabbitMirror"""
 
-    CSS_PATH = "/Users/romulusaugustus/Documents/RabbitMirror/rabbitmirror/tui.css"
+    CSS_PATH = "tui.css"
     TITLE = "🐰 RabbitMirror - YouTube Watch History Analyzer"
     SUB_TITLE = "Interactive Terminal Interface"
 
@@ -275,11 +281,13 @@ class RabbitMirrorTUI(App):
         super().__init__()
         self.config = ConfigManager()
         self.logger = SymbolicLogger()
-        self.current_data = None
+        self.current_data: Optional[List[Dict[str, Any]]] = None
+        self.current_parser_result: Optional[ParserResult] = None
         self.current_file = None
         self.analysis_results = {}
         self.operation_start_time = None
         self.timer_task = None
+        self.demo_task: Optional[asyncio.Task[None]] = None
 
     def compose(self) -> ComposeResult:
         """Create the main layout"""
@@ -556,23 +564,45 @@ class RabbitMirrorTUI(App):
             # Parse the file
             parser = HistoryParser(self.current_file)
             self.update_operation_progress(60, "Processing entries...")
-            self.current_data = parser.parse()
+            result = parser.parse()
+            self.current_parser_result = result
+            self.current_data = result.entries
+            self.analysis_results = {}
+            excluded_entries = getattr(result, "excluded_entries", [])
+            excluded_count = len(excluded_entries)
 
             self.update_operation_progress(90, "Finalizing...")
 
             # Update results table
             self.update_results_table(
                 {
-                    "total_entries": len(self.current_data),
+                    "total_entries": result.total_entries,
+                    "accepted_entries": len(self.current_data),
+                    "excluded_entries": excluded_count,
                     "file_parsed": Path(self.current_file).name,
                     "parse_time": datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
                 }
             )
 
-            self.complete_operation(True, f"✅ Parsed {len(self.current_data)} entries")
-            self.notify(
-                f"✅ Parsed {len(self.current_data)} entries", severity="success"
-            )
+            status = f"Parsed {len(self.current_data)} entries"
+            if excluded_count:
+                reasons = Counter(
+                    entry.get("exclusion_reason", "unresolved_timestamp")
+                    for entry in excluded_entries
+                )
+                reason_summary = ", ".join(
+                    f"{count} {reason.replace('_', ' ')}"
+                    for reason, count in sorted(reasons.items())
+                )
+                status += f"; excluded {excluded_count} ({reason_summary})"
+                self.notify(
+                    f"{status}. Use CLI JSON/YAML export to retain excluded records "
+                    "and their provenance.",
+                    severity="warning",
+                )
+            else:
+                self.notify(f"✅ {status}", severity="success")
+            self.complete_operation(True, status)
 
         except (FileNotFoundError, PermissionError) as e:
             self.complete_operation(False, f"❌ Parse failed: {str(e)}")
@@ -596,7 +626,7 @@ class RabbitMirrorTUI(App):
 
             # Quick pattern detection
             profiler = AdversarialProfiler()
-            patterns = profiler.identify_patterns(self.current_data)
+            patterns = profiler.identify_adversarial_patterns(self.current_data)
 
             # Quick clustering
             cluster_engine = ClusterEngine()
@@ -612,8 +642,10 @@ class RabbitMirrorTUI(App):
             # Update results table
             self.update_results_table(
                 {
-                    "patterns_found": len(patterns.get("patterns", [])),
-                    "clusters_found": len(clusters.get("clusters", [])),
+                    "patterns_found": sum(
+                        len(events) for events in patterns.get("patterns", {}).values()
+                    ),
+                    "clusters_found": clusters["cluster_info"]["total_clusters"],
                     "analysis_complete": "✅ Yes",
                 }
             )
@@ -650,7 +682,7 @@ class RabbitMirrorTUI(App):
 
             # Run pattern detection
             profiler = AdversarialProfiler(similarity_threshold=threshold)
-            patterns = profiler.identify_patterns(self.current_data)
+            patterns = profiler.identify_adversarial_patterns(self.current_data)
 
             # Store and display results
             self.analysis_results["patterns"] = patterns
@@ -786,11 +818,37 @@ class RabbitMirrorTUI(App):
 
             # Generate report
             dashboard_generator = DashboardGenerator()
-            report_path = dashboard_generator.generate_comprehensive_dashboard(
-                self.analysis_results, output_path="rabbitmirror_report.html"
+            dashboard_data = dict(self.analysis_results)
+            if self.current_data:
+                dashboard_data["entries"] = self.current_data
+            if "suppression" in dashboard_data:
+                dashboard_data["suppression_results"] = dashboard_data.pop(
+                    "suppression"
+                )
+            generated_files = dashboard_generator.generate_dashboard(
+                dashboard_data, output_path=Path("rabbitmirror_report")
             )
+            report_path = generated_files.get("index") or next(
+                (path for path in generated_files.values() if path.suffix == ".html"),
+                None,
+            )
+            if report_path is None:
+                raise ValueError("No dashboard could be generated from these results")
 
-            self.notify(f"✅ Report generated: {report_path}", severity="success")
+            message = f"✅ Report generated: {report_path}"
+            if self.current_parser_result is not None:
+                provenance_path = report_path.parent / "provenance.json"
+                provenance_path.write_text(
+                    json.dumps(
+                        parser_export_payload(self.current_parser_result),
+                        indent=2,
+                        ensure_ascii=False,
+                    )
+                    + "\n",
+                    encoding="utf-8",
+                )
+                message += f"; complete parsing provenance: {provenance_path}"
+            self.notify(message, severity="success")
 
         except (OSError, ValueError) as e:
             self.notify(f"❌ Report generation failed: {str(e)}", severity="error")
@@ -802,7 +860,7 @@ class RabbitMirrorTUI(App):
 
     def run_demo_workflow(self) -> None:
         """Run the Makefile demo-workflow and stream logs to the Results log."""
-        if getattr(self, "demo_task", None) and not self.demo_task.done():
+        if self.demo_task is not None and not self.demo_task.done():
             self.notify("Demo workflow is already running", severity="warning")
             return
         self.notify("🚀 Starting demo workflow...", severity="information")

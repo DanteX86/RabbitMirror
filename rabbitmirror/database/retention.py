@@ -9,7 +9,7 @@ import logging
 from datetime import datetime, timedelta, timezone
 from typing import Dict, List, Optional
 
-from sqlalchemy import text
+from sqlalchemy import CursorResult, DateTime, column, delete, table
 from sqlalchemy.orm import Session
 
 from ..exceptions import RetentionError
@@ -147,7 +147,7 @@ class RetentionManager:
             elif policy.target_table == "audit_logs":
                 count = self._cleanup_audit_logs(session, cutoff_date)
             else:
-                # Generic cleanup using raw SQL
+                # Generic cleanup for another allowlisted table
                 count = self._generic_cleanup(session, policy, cutoff_date)
 
             # Update policy execution tracking
@@ -213,7 +213,7 @@ class RetentionManager:
     def _generic_cleanup(
         self, session: Session, policy: DataRetentionPolicy, cutoff_date: datetime
     ) -> int:
-        """Generic cleanup using raw SQL."""
+        """Delete expired rows using allowlisted SQLAlchemy identifiers."""
         # Validate table and column names to prevent injection
         allowed_tables = {
             "analysis_results",
@@ -238,12 +238,17 @@ class RetentionManager:
                 error_code="INVALID_COLUMN",
             )
 
-        # Build delete query with validated identifiers  # nosec B608
-        query = text(
-            f"DELETE FROM {policy.target_table} WHERE {policy.target_column} < :cutoff_date"
+        target = table(
+            policy.target_table,
+            column(policy.target_column, DateTime(timezone=True)),
         )
-
-        result = session.execute(query, {"cutoff_date": cutoff_date})
+        query = delete(target).where(target.c[policy.target_column] < cutoff_date)
+        result = session.execute(query)
+        if not isinstance(result, CursorResult):
+            raise RetentionError(
+                "Cleanup did not return a database cursor result",
+                error_code="INVALID_CLEANUP_RESULT",
+            )
         return result.rowcount
 
     def get_retention_stats(self) -> Dict[str, Dict]:

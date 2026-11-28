@@ -32,7 +32,12 @@ class SimpleAuth:
 
     def _create_default_config(self):
         """Create a default configuration file."""
-        self.config["auth"] = {"password_hash": "", "salt": "", "enabled": "true"}
+        # Empty fields mean no password is configured; verification fails closed.
+        self.config["auth"] = {
+            "password_hash": "",
+            "salt": "",
+            "enabled": "true",
+        }  # nosec B105
 
         print(f"Creating default auth config at {self.config_file}")
         print("Use set_password() method to set up authentication")

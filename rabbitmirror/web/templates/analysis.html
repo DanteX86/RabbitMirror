@@ -1,0 +1,54 @@
+{% extends "base.html" %}
+{% block content %}
+  {% if data.excluded_entries %}
+    <section aria-label="Timestamp exclusions">
+      <h2>Records excluded from time-based analysis</h2>
+      <p>{{ data.excluded_entries|length }} records have missing or invalid event times.
+        Their original values are retained below; processing time was not substituted.</p>
+      <ul>
+        {% for entry in data.excluded_entries %}
+          <li>{{ entry.title }}: {{ entry.timestamp_status }} — {{ entry.timestamp_raw }}</li>
+        {% endfor %}
+      </ul>
+    </section>
+  {% endif %}
+  <h1>Analysis Results</h1>
+  <p>This page shows analysis details for {{ data.filename }}.</p>
+  <section>
+    <h2>Summary</h2>
+    <ul>
+      <li>Source records: {{ data.provenance.metadata.total_entries }}</li>
+      <li>Entries analyzed: {{ data.total_videos }}</li>
+      <li>Excluded event times: {{ data.provenance.metadata.excluded_entries_count }}</li>
+      <li>Date range: {{ data.date_range.start }} → {{ data.date_range.end }}</li>
+    </ul>
+  </section>
+  {% if data.provenance.metadata.warnings %}
+    <section aria-label="Parsing notes">
+      <h2>Parsing notes</h2>
+      <ul>
+        {% for warning in data.provenance.metadata.warnings %}
+          <li>{{ warning }}</li>
+        {% endfor %}
+      </ul>
+    </section>
+  {% endif %}
+  <section aria-label="Downloads">
+    <h2>Download results</h2>
+    <p>JSON and YAML include accepted records, excluded records, source counts,
+      and parsing notes. Download the companion provenance file with CSV or Excel
+      to retain the same evidence.</p>
+    <ul>
+      <li><a href="{{ url_for('export_analysis', filename=data.filename, format='json') }}">Analysis JSON</a></li>
+      <li><a href="{{ url_for('export_analysis', filename=data.filename, format='yaml') }}">Analysis YAML</a></li>
+      <li><a href="{{ url_for('export_analysis', filename=data.filename, format='csv') }}">Analysis CSV</a></li>
+      <li><a href="{{ url_for('export_analysis', filename=data.filename, format='excel') }}">Analysis Excel</a></li>
+      <li><a href="{{ url_for('export_provenance', filename=data.filename) }}">Complete provenance JSON</a></li>
+    </ul>
+  </section>
+  <section>
+    <h2>Data Preview</h2>
+    <p>First {{ data.raw_data|length }} entries shown.</p>
+    <pre style="white-space: pre-wrap;">{{ data.raw_data | tojson(indent=2) }}</pre>
+  </section>
+{% endblock %}
