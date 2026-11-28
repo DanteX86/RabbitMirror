@@ -49,7 +49,7 @@ jobs:
 
     - name: Run tests with pytest
       run: |
-        pytest --cov=rabbitmirror --cov-report=xml --cov-report=term-missing -v
+        pytest tests/ --cov=rabbitmirror --cov-report=xml --cov-report=term-missing -v
 
     - name: Upload coverage to Codecov
       if: matrix.os == 'ubuntu-24.04' && matrix.python-version == '3.11'

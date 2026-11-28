@@ -17,7 +17,7 @@ Environment: Python 3.12.14. Exact installed dependency versions are recorded in
 
 | Check | Result |
 | --- | --- |
-| `python -m pytest tests/ --cov=rabbitmirror --cov-report=xml --cov-report=term-missing -q` | 813 passed, 15 skipped; 81.44% configured coverage; existing 80% gate met |
+| `python -m pytest tests/ --cov=rabbitmirror --cov-report=xml --cov-report=term-missing -q` | 818 passed, 15 skipped; 81.44% configured coverage; existing 80% gate met |
 | `mypy rabbitmirror/` | No issues in 40 source files under the existing mypy configuration |
 | Black and isort checks | Passed for package and tests |
 | Flake8 fatal-error check (`E9,F63,F7,F82`) | Zero findings |
@@ -60,6 +60,22 @@ set. The pull request's GitHub Actions jobs provide the runtime matrix checks.
 CI now builds the actual Sphinx source directory rather than silently skipping
 the documentation check. Its existing documentation warnings are not resolved
 by this repair.
+
+Cross-version CI exposed NumPy scalar typing differences, Redis 7's shared
+sync/async response annotations, and Click 8.1's default mixed output capture.
+Numeric reductions now produce explicit Python floats, Redis responses are
+narrowed by their real shapes with database fallback, and the test fixture
+captures stdout/stderr separately on both older and newer Click. Targeted
+checks passed with NumPy 2.4.6, Redis 7.0.1/mypy 1.19.1, and Click 8.1.8 in
+isolated dependency directories, as well as the recorded local environment.
+
+The pytest configuration used the setup.cfg section name (`[tool:pytest]`)
+inside `pytest.ini`, so bare pytest ignored its declared `testpaths = tests`
+and collected standalone scripts and optional performance benchmarks. The
+section is corrected to `[pytest]`, the effective 80% coverage gate is retained,
+and the Tests workflow explicitly runs `tests/`, matching the contribution
+guide and other workflows. Optional benchmarks remain available through an
+explicit path; they are outside this phase's regression suite.
 
 ## Timeout follow-up
 

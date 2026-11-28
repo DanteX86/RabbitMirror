@@ -170,8 +170,16 @@ class CacheManager:
             try:
                 pattern = self._make_key("*", namespace)
                 keys = self.redis_client.keys(pattern)
+                # Older redis-py releases share sync/async command annotations.
+                # This manager uses the synchronous client and requires its
+                # concrete response shapes before consuming them.
+                if not isinstance(keys, list):
+                    raise RedisError("Unexpected Redis KEYS response")
                 if keys:
-                    cleared_count += self.redis_client.delete(*keys)
+                    deleted_count = self.redis_client.delete(*keys)
+                    if not isinstance(deleted_count, int):
+                        raise RedisError("Unexpected Redis DELETE response")
+                    cleared_count += deleted_count
             except RedisError as e:
                 logger.warning(f"Redis clear namespace failed: {str(e)}")
                 self.redis_available = False
@@ -196,6 +204,8 @@ class CacheManager:
         if self.redis_available and self.redis_client is not None:
             try:
                 info = self.redis_client.info()
+                if not isinstance(info, dict):
+                    raise RedisError("Unexpected Redis INFO response")
                 stats["redis_info"] = {
                     "used_memory": info.get("used_memory_human", "unknown"),
                     "total_connections": info.get("total_connections_received", 0),
@@ -214,6 +224,7 @@ class CacheManager:
         except Exception as e:
             logger.error(f"Database stats failed: {str(e)}")
 
+        stats["redis_available"] = self.redis_available
         return stats
 
     def cleanup_expired(self) -> int:

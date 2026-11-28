@@ -298,3 +298,79 @@ def test_redis_failure_falls_back_after_successful_connection():
     with patch.object(manager, "_get_from_db", return_value="backup"):
         assert manager.get("key") == "backup"
     assert manager.redis_available is False
+
+
+def test_clear_namespace_handles_sync_redis_responses_and_preserves_other_keys(cache):
+    assert cache.set("stored", {"count": 1}, namespace="lab")
+    assert cache.set("other", {"count": 2}, namespace="other")
+    client = Mock()
+    client.keys.return_value = [
+        "rabbitmirror:lab:stored",
+        "rabbitmirror:lab:redis-only",
+    ]
+    client.delete.return_value = 2
+    cache.redis_client = client
+    cache.redis_available = True
+
+    assert cache.clear_namespace("lab") == 3
+    client.keys.assert_called_once_with("rabbitmirror:lab:*")
+    client.delete.assert_called_once_with(
+        "rabbitmirror:lab:stored", "rabbitmirror:lab:redis-only"
+    )
+    assert not cache._exists_in_db("stored", "lab")
+    assert cache._exists_in_db("other", "other")
+
+
+@pytest.mark.parametrize("bad_command", ["keys", "delete"])
+def test_unexpected_redis_cleanup_response_still_cleans_database(cache, bad_command):
+    assert cache.set("stored", {"count": 1}, namespace="lab")
+    client = Mock()
+    client.keys.return_value = ["rabbitmirror:lab:stored"]
+    client.delete.return_value = 1
+    getattr(client, bad_command).return_value = object()
+    cache.redis_client = client
+    cache.redis_available = True
+
+    assert cache.clear_namespace("lab") == 1
+    assert cache.redis_available is False
+    assert not cache._exists_in_db("stored", "lab")
+    if bad_command == "keys":
+        client.delete.assert_not_called()
+
+
+def test_cache_stats_accept_sync_redis_info_and_count_database_entries(cache):
+    assert cache.set("stored", {"count": 1})
+    client = Mock()
+    client.info.return_value = {
+        "used_memory_human": "1M",
+        "total_connections_received": 2,
+        "keyspace_hits": 7,
+        "keyspace_misses": 3,
+    }
+    cache.redis_client = client
+    cache.redis_available = True
+
+    assert cache.get_stats() == {
+        "redis_available": True,
+        "redis_info": {
+            "used_memory": "1M",
+            "total_connections": 2,
+            "keyspace_hits": 7,
+            "keyspace_misses": 3,
+        },
+        "database_entries": 1,
+    }
+
+
+def test_unexpected_redis_info_preserves_database_statistics(cache):
+    assert cache.set("stored", {"count": 1})
+    client = Mock()
+    client.info.return_value = object()
+    cache.redis_client = client
+    cache.redis_available = True
+
+    assert cache.get_stats() == {
+        "redis_available": False,
+        "redis_info": {},
+        "database_entries": 1,
+    }
