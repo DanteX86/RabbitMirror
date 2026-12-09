@@ -1,4 +1,5 @@
 """Session-signing configuration for local and deployed RabbitMirror."""
+
 import secrets
 
 import pytest
