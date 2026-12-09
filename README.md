@@ -8,7 +8,7 @@
 **Independent research imprint:** Augustus InfoSec Research Laboratory
 
 [![Tests](https://github.com/DanteX86/RabbitMirror/actions/workflows/test.yml/badge.svg)](https://github.com/DanteX86/RabbitMirror/actions/workflows/test.yml)
-[![Python](https://img.shields.io/badge/python-3.9+-blue.svg)](https://www.python.org/downloads/)
+[![Python](https://img.shields.io/badge/python-3.11+-blue.svg)](https://www.python.org/downloads/)
 [![License](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
 [![PyPI](https://img.shields.io/pypi/v/rabbitmirror.svg)](https://pypi.org/project/rabbitmirror/)
 
@@ -59,7 +59,7 @@ Use findings to formulate and test research questions, with the source data, met
 ## 🚀 Quick Start
 
 ### Prerequisites
-- Python 3.9 or higher
+- Python 3.11 or higher
 - pip package manager
 
 ### Installation
@@ -319,7 +319,7 @@ If you encounter this error when running tests or the application:
 
 #### Python Version Compatibility
 
-RabbitMirror requires Python 3.9 or higher. Check your Python version:
+RabbitMirror requires Python 3.11 or higher. Check your Python version:
 ```bash
 python --version
 ```

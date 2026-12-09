@@ -35,7 +35,7 @@ Common performance bottlenecks include:
 CPU: 2 cores, 2.0 GHz
 RAM: 2 GB
 Storage: 1 GB free space
-Python: 3.8+
+Python: 3.11+
 ```
 
 ### Recommended System Requirements
@@ -45,7 +45,7 @@ Python: 3.8+
 CPU: 4 cores, 2.5 GHz
 RAM: 8 GB
 Storage: 5 GB free space (SSD preferred)
-Python: 3.9+
+Python: 3.11+
 ```
 
 ### High-Performance System Requirements
@@ -55,7 +55,7 @@ Python: 3.9+
 CPU: 8+ cores, 3.0 GHz
 RAM: 16+ GB
 Storage: 20+ GB free space (NVMe SSD)
-Python: 3.10+
+Python: 3.11+
 ```
 
 ## Dataset Size Optimization
@@ -404,12 +404,12 @@ rabbitmirror config set database_batch_insert_size 1000
 **Dockerfile optimization:**
 ```dockerfile
 # Multi-stage build for smaller image
-FROM python:3.10-slim as builder
+FROM python:3.11-slim as builder
 WORKDIR /app
 COPY requirements.txt .
 RUN pip wheel --no-cache-dir --no-deps --wheel-dir /app/wheels -r requirements.txt
 
-FROM python:3.10-slim
+FROM python:3.11-slim
 WORKDIR /app
 COPY --from=builder /app/wheels /wheels
 RUN pip install --no-cache /wheels/*
