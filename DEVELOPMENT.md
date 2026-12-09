@@ -3,7 +3,7 @@
 ## 🚀 Quick Start
 
 ### Prerequisites
-- Python 3.9+ (recommended: 3.11+)
+- Python 3.11+
 - Git
 - Virtual environment tool (venv, conda, etc.)
 
@@ -166,7 +166,7 @@ pip install dist/*.whl
 
 ### GitHub Actions
 The project includes automated CI/CD in `.github/workflows/ci.yml`:
-- **Multi-version testing**: Python 3.9, 3.10, 3.11, 3.12
+- **Multi-version testing**: Python 3.11, 3.12
 - **Code quality checks**: Linting, formatting, security
 - **Test execution**: Full test suite with coverage
 - **Build verification**: Package building

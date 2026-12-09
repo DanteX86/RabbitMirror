@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed — 2026-12-09
+
+- Drop support for Python 3.9 and 3.10, which have reached end of life. The
+  package now requires Python 3.11 or newer (`requires-python = ">=3.11"`),
+  and CI tests Python 3.11 and 3.12.
+
 ### Fixed — 2026-11-28
 
 - Repair CI setup by selecting Ubuntu 24.04 for the supported Python matrix,
