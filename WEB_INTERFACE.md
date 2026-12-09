@@ -80,9 +80,17 @@ cd rabbitmirror/web
 python app.py
 ```
 
-The web interface will be available at:
-- **Local**: http://127.0.0.1:5001
-- **Network**: http://192.168.x.x:5001
+Open http://127.0.0.1:5001. The direct launcher uses a new random
+signing key on each start when bound to loopback and no key is configured.
+Local session cookies are not preserved across restarts in that mode.
+
+For a WSGI server or a non-loopback bind, generate a fresh private key (for
+example, with `python -c "import secrets; print(secrets.token_urlsafe(32))"`
+in a private terminal), then set `SECRET_KEY` through your deployment's
+environment or secret manager. Use the same private key across workers and
+restarts. Do not reuse old RabbitMirror defaults, put the new key in Git, or
+enable Flask debug mode on a reachable server. The Flask development server
+is not a production server.
 
 ### 📁 **Supported File Formats**
 

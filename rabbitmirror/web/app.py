@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import json
 import os
+import secrets
 import sys
 import traceback
 from datetime import datetime
@@ -76,9 +77,17 @@ app = Flask(__name__)
 app.config["UPLOAD_FOLDER"] = "static/uploads"
 app.config["EXPORT_FOLDER"] = str(Path(__file__).resolve().parents[2] / "exports")
 app.config["MAX_CONTENT_LENGTH"] = security_config.max_file_size  # 100MB max file size
-app.secret_key = os.environ.get(
-    "SECRET_KEY", "your-secret-key-here"
-)  # Change this in production
+configured_key = os.environ.get("SECRET_KEY", "")
+app.secret_key = configured_key if configured_key.strip() else None
+
+
+@app.before_request
+def _require_session_signing_key():
+    # Imported WSGI apps must be configured explicitly: a random per-worker
+    # key would break sessions and mask a deployment configuration error.
+    if not app.secret_key:
+        return "RabbitMirror requires SECRET_KEY to serve requests.", 503
+    return None
 
 
 ALLOWED_EXTENSIONS = {"json", "html"}
@@ -356,14 +365,24 @@ def _apply_security_headers(response):
     return response
 
 
-if __name__ == "__main__":
-    # Ensure upload directory exists
-    os.makedirs(app.config["UPLOAD_FOLDER"], exist_ok=True)
+def _local_signing_key(host: str, configured_key: str | None) -> str:
+    if configured_key:
+        return configured_key
+    if host not in {"127.0.0.1", "::1"}:
+        raise RuntimeError("Set a private SECRET_KEY before binding outside loopback.")
+    return secrets.token_urlsafe(32)
 
-    # Configurable host/port via environment
+
+if __name__ == "__main__":
     host = os.getenv("FLASK_HOST", "127.0.0.1")
     port = int(os.getenv("FLASK_PORT", "5001"))
     debug = os.getenv("FLASK_DEBUG", "False").lower() == "true"
 
+    try:
+        app.secret_key = _local_signing_key(host, app.secret_key)
+    except RuntimeError as exc:
+        raise SystemExit(str(exc))
+
+    os.makedirs(app.config["UPLOAD_FOLDER"], exist_ok=True)
     logger.info(f"Starting RabbitMirror web app on {host}:{port}, debug={debug}")
     app.run(debug=debug, host=host, port=port)
