@@ -367,3 +367,6 @@ credentials/
 .Trashes
 ehthumbs.db
 Thumbs.db
+
+# Keep the legacy RabbitMirror environment file local.
+/file.env
