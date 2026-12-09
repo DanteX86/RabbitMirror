@@ -22,7 +22,7 @@ feat(web): <short summary of change>
 2) Install/update deps:
    make dev-setup
 3) Start the app:
-   - Next.js: make next-start (or NEXT_PORT=3001 make next-start)
+   - Web (Flask): python -m rabbitmirror.web.app (or FLASK_PORT=5002 python -m rabbitmirror.web.app)
    - CLI/TUI if relevant
 4) Verify the following:
    - [ ] Routes render without errors
