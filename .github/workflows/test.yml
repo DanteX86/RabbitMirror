@@ -35,9 +35,15 @@ jobs:
     - name: Install dependencies
       run: |
         python -m pip install --upgrade pip
-        pip install -r requirements.txt
-        pip install -r requirements-dev.txt
-        pip install -e .
+        # requirements-lock.txt pins the Python 3.11 environment.
+        # Other Python versions resolve the latest compatible releases.
+        LOCK=""
+        if [ "${{ matrix.python-version }}" = "3.11" ]; then
+          LOCK="-c requirements-lock.txt"
+        fi
+        pip install $LOCK -r requirements.txt
+        pip install $LOCK -r requirements-dev.txt
+        pip install $LOCK -e .
 
     - name: Create required directories
       run: |
@@ -75,8 +81,8 @@ jobs:
     - name: Install dependencies
       run: |
         python -m pip install --upgrade pip
-        pip install -r requirements.txt
-        pip install -e .
+        pip install -c requirements-lock.txt -r requirements.txt
+        pip install -c requirements-lock.txt -e .
 
     - name: Create test data
       run: |

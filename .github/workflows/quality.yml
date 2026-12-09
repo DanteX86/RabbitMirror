@@ -30,9 +30,9 @@ jobs:
     - name: Install dependencies
       run: |
         python -m pip install --upgrade pip
-        pip install -r requirements.txt
-        pip install -r requirements-dev.txt
-        pip install -e .
+        pip install -c requirements-lock.txt -r requirements.txt
+        pip install -c requirements-lock.txt -r requirements-dev.txt
+        pip install -c requirements-lock.txt -e .
 
     - name: Check code formatting with Black
       run: |
@@ -81,7 +81,7 @@ jobs:
     - name: Install documentation dependencies
       run: |
         python -m pip install --upgrade pip
-        pip install -e '.[docs]'
+        pip install -c requirements-lock.txt -e '.[docs]'
 
     - name: Check documentation builds
       run: |
@@ -101,7 +101,7 @@ jobs:
     - name: Install build dependencies
       run: |
         python -m pip install --upgrade pip
-        pip install build twine check-manifest
+        pip install -c requirements-lock.txt build twine check-manifest
 
     - name: Check manifest
       run: |
