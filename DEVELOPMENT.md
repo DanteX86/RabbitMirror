@@ -162,8 +162,9 @@ pip install -c requirements-lock.txt -e .
 
 # Refresh the pins after changing requirements.txt or requirements-dev.txt.
 # Use the Python 3.11 patch release that CI reports (3.11.18 at the time of writing).
-uv pip compile requirements-dev.txt --upgrade --python-version 3.11.18 \
-  --python-platform x86_64-manylinux_2_28 -o requirements-lock.txt
+uv pip compile requirements-dev.txt --upgrade --no-emit-package pip \
+  --python-version 3.11.18 --python-platform x86_64-manylinux_2_28 \
+  -o requirements-lock.txt
 ```
 
 CI applies the pins only to its Python 3.11 jobs. Jobs on other Python versions
