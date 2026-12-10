@@ -1,0 +1,30 @@
+# Dependabot version updates.
+# Security updates are enabled separately in the repository settings and use
+# the same manifests.
+version: 2
+updates:
+  # requirements-lock.txt pins the Python 3.11 environment that CI installs.
+  # requirements.txt, requirements-dev.txt and pyproject.toml hold the minimum
+  # supported versions and should only change when a minimum really moves.
+  - package-ecosystem: "pip"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+    # Leave ">=" ranges alone when they already allow the new release.
+    versioning-strategy: "increase-if-necessary"
+    groups:
+      # One weekly pull request for minor and patch bumps.
+      # Major versions arrive as separate pull requests.
+      python-minor-patch:
+        update-types:
+          - "minor"
+          - "patch"
+
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+    groups:
+      github-actions:
+        patterns:
+          - "*"
