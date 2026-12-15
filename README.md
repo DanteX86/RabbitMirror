@@ -213,6 +213,15 @@ the companion. Older unbound companions can be used directly as parsing JSON,
 or regenerated from the original. Without explicit evidence, ordinary tabular
 reports have no source summary.
 
+CLI parsing and analysis exports stage files privately and reject destinations
+that alias the input. On POSIX the new files are owner-only. If the final rename fails,
+RabbitMirror attempts to restore the previous companion. Two file replacements
+cannot guarantee recovery after a crash or concurrent writes. Use a fresh directory
+for each run and distinct names for each output format. A second export with
+the same stem can replace the first companion. For HTML reports, conflicting or
+incomplete parser evidence stops rendering. Ordinary reports without evidence
+markers still render without a source summary.
+
 Reproduce the omission and companion checks with
 `python -m pytest -o addopts= tests/test_source_evidence.py`.
 

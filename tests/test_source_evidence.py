@@ -166,3 +166,156 @@ def test_incomplete_evidence_and_overwrite_are_rejected(tmp_path):
         )
         assert result.exit_code != 0 and message in result.output
     assert path.read_text(encoding="utf-8") == raw
+
+
+@pytest.mark.parametrize(
+    "case", ["partial", "nested_partial", "malformed", "ambiguous", "nested_valid"]
+)
+def test_evidence_cannot_silently_disappear(tmp_path, case):
+    payload = parser_export_payload(HistoryParser(str(SOURCE)).parse())
+    if case in {"partial", "nested_partial"}:
+        del payload["excluded_entries"]
+        del payload["metadata"]["excluded_entries_count"]
+    if case == "ambiguous":
+        nested = json.loads(json.dumps(payload))
+        nested["metadata"]["source_sha256"] = "a" * 64
+        payload["provenance"] = nested
+    if case.startswith("nested"):
+        payload = {"provenance": payload, "summary": {}}
+    if case == "malformed":
+        payload = {"provenance": None, "summary": {}}
+    data = tmp_path / "data.json"
+    data.write_text(json.dumps(payload), encoding="utf-8")
+    template = tmp_path / "template.html"
+    template.write_text("<body>Summary</body>", encoding="utf-8")
+    report = tmp_path / "result.html"
+    result = CliRunner().invoke(
+        cli, ["report", "generate-report", str(data), str(template), str(report)]
+    )
+    if case == "nested_valid":
+        assert result.exit_code == 0
+        assert hashlib.sha256(SOURCE.read_bytes()).hexdigest() in report.read_text()
+    else:
+        assert result.exit_code != 0
+        assert not report.exists()
+
+
+@pytest.mark.parametrize("command", ["parse", "cluster"])
+def test_failed_companion_preserves_previous_export(tmp_path, command):
+    output = tmp_path / "events.csv"
+    output.write_bytes(b"prior analysis")
+    companion = tmp_path / "events.provenance.json"
+    companion.mkdir()
+    group = "process" if command == "parse" else "analyze"
+    result = CliRunner().invoke(
+        cli, [group, command, str(SOURCE), "-o", str(output), "-f", "csv"]
+    )
+    assert result.exit_code != 0
+    assert output.read_bytes() == b"prior analysis"
+    assert companion.is_dir()
+
+
+@pytest.mark.parametrize("destination", ["primary", "companion", "hardlink"])
+def test_export_cannot_replace_source(tmp_path, destination):
+    source = tmp_path / (
+        "run.provenance.json" if destination == "companion" else "run.json"
+    )
+    raw = b'[{"artistName":"A","trackName":"B","endTime":"2023-01-02 01:01"}]'
+    source.write_bytes(raw)
+    fmt = "csv" if destination == "companion" else "json"
+    output = tmp_path / f"run.{fmt}"
+    if destination == "hardlink":
+        import os
+
+        output = tmp_path / "alias.json"
+        os.link(source, output)
+    result = CliRunner().invoke(
+        cli, ["process", "parse", str(source), "spotify", "-o", str(output), "-f", fmt]
+    )
+    assert result.exit_code != 0
+    assert source.read_bytes() == raw
+    if destination == "companion":
+        assert not output.exists()
+
+
+def test_simulation_yaml_round_trip(tmp_path):
+    output = tmp_path / "simulation.yaml"
+    invoke(
+        "analyze",
+        "simulate",
+        SOURCE,
+        "--duration",
+        "1",
+        "--seed",
+        "7",
+        "-o",
+        output,
+        "-f",
+        "yaml",
+    )
+    assert yaml.safe_load(output.read_bytes())["simulated_entries"]
+    template = tmp_path / "template.html"
+    template.write_text("Summary", encoding="utf-8")
+    report = tmp_path / "result.html"
+    invoke(
+        "report",
+        "generate-report",
+        output,
+        template,
+        report,
+        "--provenance",
+        tmp_path / "simulation.provenance.json",
+    )
+    assert (
+        "Detected 11 records. Accepted 7. Retained exclusions 4" in report.read_text()
+    )
+
+
+@pytest.mark.parametrize("previous", [True, False])
+def test_failed_final_replace_rolls_back_companion(tmp_path, monkeypatch, previous):
+    artifact = tmp_path / "events.csv"
+    companion = tmp_path / "events.provenance.json"
+    if previous:
+        artifact.write_bytes(b"old artifact")
+        companion.write_bytes(b"old companion")
+    original_replace = Path.replace
+    attempts = []
+
+    def simulate_failure(self, destination):
+        if destination == artifact:
+            attempts.append(destination)
+            assert "artifact_sha256" in json.loads(companion.read_bytes())["metadata"]
+            raise OSError("simulated final replacement failure")
+        return original_replace(self, destination)
+
+    monkeypatch.setattr(Path, "replace", simulate_failure)
+    result = CliRunner().invoke(
+        cli, ["process", "parse", str(SOURCE), "-f", "csv", "-o", str(artifact)]
+    )
+    assert result.exit_code != 0 and attempts == [artifact]
+    if previous:
+        assert artifact.read_bytes() == b"old artifact"
+        assert companion.read_bytes() == b"old companion"
+    else:
+        assert not artifact.exists() and not companion.exists()
+
+
+def test_repeat_export_replaces_pair_together(tmp_path):
+    output = tmp_path / "events.csv"
+    companion = tmp_path / "events.provenance.json"
+    source = tmp_path / "history.html"
+    raw = SOURCE.read_bytes()
+    reduced = b"".join(
+        line for line in raw.splitlines(True) if b"synthetic01" not in line
+    )
+    for content, total in [(raw, 11), (reduced, 10)]:
+        source.write_bytes(content)
+        invoke("process", "parse", source, "-f", "csv", "-o", output)
+        metadata = json.loads(companion.read_bytes())["metadata"]
+        assert metadata["source_sha256"] == hashlib.sha256(content).hexdigest()
+        assert (
+            metadata["artifact_sha256"]
+            == hashlib.sha256(output.read_bytes()).hexdigest()
+        )
+        assert metadata["total_entries"] == total
+    assert sorted(tmp_path.iterdir()) == sorted([output, companion, source])

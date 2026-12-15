@@ -2,9 +2,11 @@
 
 import hashlib
 import json
+import shutil
 from datetime import datetime
 from pathlib import Path
-from typing import TYPE_CHECKING, Any, Dict, Optional, Protocol
+from tempfile import NamedTemporaryFile, TemporaryDirectory
+from typing import TYPE_CHECKING, Any, Dict, Optional, Protocol, Tuple
 
 import click
 
@@ -184,19 +186,81 @@ def _artifact_digest(path: str) -> str:
     return digest.hexdigest()
 
 
-def _export_parser_result(
-    result: ParserResult, output_path: Path, output_format: str
-) -> str:
+def _publish_pair(
+    artifact: Path, destination: Path, evidence: Path, companion: Path
+) -> None:
+    """Restore the previous companion if the final rename fails."""
+    previous = None
+    if companion.exists():
+        with NamedTemporaryFile(dir=companion.parent, delete=False) as backup:
+            previous = Path(backup.name)
+    try:
+        if previous is not None:
+            shutil.copy2(companion, previous)
+        evidence.replace(companion)
+    except OSError:
+        if previous is not None:
+            previous.unlink(missing_ok=True)
+        raise
+    try:
+        artifact.replace(destination)
+    except OSError:
+        if previous is None:
+            companion.unlink()
+        else:
+            # The backup stays outside staging if recovery itself fails.
+            previous.replace(companion)
+        raise
+    if previous is not None:
+        previous.unlink()
+
+
+def _write_export(
+    data: Dict[str, Any],
+    output_path: Path,
+    output_format: str,
+    source: Path,
+    payload: Optional[Dict[str, Any]] = None,
+) -> Tuple[str, Optional[str]]:
+    """Finish serialization and hashing before touching any existing outputs."""
     from .export_formatter import ExportFormatter
 
-    exporter = ExportFormatter(output_dir=str(output_path.parent))
+    folder = output_path.parent
+    folder.mkdir(parents=True, exist_ok=True)
+    with TemporaryDirectory(dir=folder) as staging:
+        exporter = ExportFormatter(output_dir=staging)
+        artifact = Path(exporter.export_data(data, output_format, output_path.stem))
+        artifact.chmod(0o600)
+        destination = folder / artifact.name
+        companion = folder / f"{output_path.stem}.provenance.json"
+        targets = [destination] if payload is None else [destination, companion]
+        for path in targets:
+            if path.is_symlink() or (path.exists() and not path.is_file()):
+                raise click.ClickException(f"Expected a regular output file: {path}")
+            if path.exists() and path.samefile(source):
+                raise click.ClickException("Export would overwrite its source")
+        if payload is None:
+            artifact.replace(destination)
+            return str(destination), None
+        payload["metadata"]["artifact_sha256"] = _artifact_digest(str(artifact))
+        evidence = Path(exporter.export_data(payload, "json", companion.stem))
+        evidence.chmod(0o600)
+        _publish_pair(artifact, destination, evidence, companion)
+        return str(destination), str(companion)
+
+
+def _export_parser_result(
+    result: ParserResult, output_path: Path, output_format: str, source: Path
+) -> str:
     payload = _parser_export_payload(result)
-    output_file = exporter.export_data(payload, output_format, output_path.stem)
-    if output_format in ("csv", "excel"):
-        payload["metadata"]["artifact_sha256"] = _artifact_digest(output_file)
-        provenance_file = exporter.export_data(
-            payload, "json", f"{output_path.stem}.provenance"
-        )
+    output_file, provenance_file = _write_export(
+        payload,
+        output_path,
+        output_format,
+        source,
+        payload if output_format in ("csv", "excel") else None,
+    )
+    if provenance_file is not None:
         click.echo(
             "Tabular output contains accepted entries. Complete metadata and "
             f"excluded records saved to {provenance_file}",
@@ -210,16 +274,11 @@ def _export_analysis_result(
     result: ParserResult,
     output_path: Path,
     output_format: str,
+    source: Path,
 ) -> str:
     """Keep the source denominator and excluded evidence beside an analysis."""
-    from .export_formatter import ExportFormatter
-
-    exporter = ExportFormatter(output_dir=str(output_path.parent))
-    output_file = exporter.export_data(data, output_format, output_path.stem)
-    payload = _parser_export_payload(result)
-    payload["metadata"]["artifact_sha256"] = _artifact_digest(output_file)
-    provenance_file = exporter.export_data(
-        payload, "json", f"{output_path.stem}.provenance"
+    output_file, provenance_file = _write_export(
+        data, output_path, output_format, source, _parser_export_payload(result)
     )
     click.echo(
         f"Analysis input: {len(result.entries)} accepted of "
@@ -260,7 +319,9 @@ def parse(
         _report_parser_warnings(result)
 
         if output:
-            output_file = _export_parser_result(result, Path(output), output_format)
+            output_file = _export_parser_result(
+                result, Path(output), output_format, Path(history_file)
+            )
             click.echo(f"✅ Exported {len(result.entries)} entries to {output_file}")
         else:
             click.echo(json.dumps(_parser_export_payload(result), ensure_ascii=False))
@@ -311,7 +372,7 @@ def cluster(
 
         if output:
             output_file = _export_analysis_result(
-                clusters, result, Path(output), output_format
+                clusters, result, Path(output), output_format, Path(history_file)
             )
             click.echo(f"✅ Exported cluster analysis to {output_file}")
         else:
@@ -367,7 +428,7 @@ def analyze_suppression(
 
         if output:
             output_file = _export_analysis_result(
-                results, result, Path(output), output_format
+                results, result, Path(output), output_format, Path(history_file)
             )
             click.echo(f"✅ Exported suppression analysis to {output_file}")
         else:
@@ -427,7 +488,7 @@ def detect_patterns(
 
         if output:
             output_file = _export_analysis_result(
-                patterns, result, Path(output), output_format
+                patterns, result, Path(output), output_format, Path(history_file)
             )
             click.echo(f"✅ Exported pattern analysis to {output_file}")
         else:
@@ -492,6 +553,7 @@ def simulate(
                 result,
                 Path(output),
                 output_format,
+                Path(history_file),
             )
             click.echo(f"✅ Exported simulated profile to {output_file}")
         else:
@@ -629,7 +691,7 @@ def batch_process(
                     output_file.parent.mkdir(parents=True, exist_ok=True)
 
                     # Export data
-                    _export_parser_result(result, output_file, output_format)
+                    _export_parser_result(result, output_file, output_format, file_path)
                     total_processed += 1
 
                 except (FileNotFoundError, ValueError, json.JSONDecodeError) as e:
@@ -815,6 +877,7 @@ def trend_analysis(
                 result,
                 Path(output),
                 output_format,
+                Path(history_file),
             )
             click.echo(f"\n✅ Exported trend analysis to {output_file}")
 

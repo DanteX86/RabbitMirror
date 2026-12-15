@@ -6,13 +6,33 @@ from typing import Any, Dict, Optional
 import jinja2
 
 
+def _report_evidence(data: Dict[str, Any], companion: Optional[Dict[str, Any]]) -> str:
+    """Do not downgrade an incomplete parser export to an ordinary report."""
+    meta = data.get("metadata")
+    embedded = "excluded_entries" in data or (
+        isinstance(meta, dict)
+        and (
+            "excluded_entries_count" in meta
+            or "source_sha256" in meta
+            or {"total_entries", "successful_entries", "failed_entries"} <= meta.keys()
+        )
+    )
+    if sum((embedded, "provenance" in data, companion is not None)) > 1:
+        raise ValueError("Ambiguous parsing evidence")
+    if embedded:
+        return _evidence_note(data)
+    if companion is not None:
+        return _evidence_note(companion)
+    if "provenance" not in data:
+        return ""
+    if not isinstance(data["provenance"], dict):
+        raise ValueError("Incomplete parsing evidence")
+    return _evidence_note(data["provenance"])
+
+
 def _evidence_note(payload: Dict[str, Any]) -> str:
     """Render counts only. Keep raw exclusions in the private source export."""
     meta = payload.get("metadata")
-    if "excluded_entries" not in payload and not (
-        isinstance(meta, dict) and "excluded_entries_count" in meta
-    ):
-        return ""
     if not isinstance(meta, dict) or "excluded_entries" not in payload:
         raise ValueError("Incomplete parsing evidence")
     entries = payload.get("entries")
@@ -70,10 +90,7 @@ class ReportGenerator:
         data["generated_at"] = datetime.now().isoformat()
 
         # Render the template
-        payload = companion if companion is not None else data.get("provenance")
-        if not isinstance(payload, dict) or "excluded_entries" in data:
-            payload = data
-        note = _evidence_note(payload)
+        note = _report_evidence(data, companion)
         output = template.render(**data)
         if note:
             closing = list(re.finditer(r"</body\s*>", output, flags=re.IGNORECASE))
