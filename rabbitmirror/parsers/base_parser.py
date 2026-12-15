@@ -1,5 +1,7 @@
 #!/usr/bin/env python3
 
+import hashlib
+import io
 import logging
 from abc import ABC, abstractmethod
 from dataclasses import dataclass, field
@@ -67,6 +69,8 @@ class ParserResult:
     # Parsed records without a usable event time stay available for audit, but
     # do not enter analyses that require timestamps. Counts include exclusions.
     excluded_entries: List[Dict[str, Any]] = field(default_factory=list)
+
+    source_sha256: Optional[str] = None
 
     def __len__(self) -> int:
         """Number of parsed entries (for convenience in aggregations)."""
@@ -173,7 +177,11 @@ class BaseParser(ABC):
 
         try:
             # Parse with encoding fallback
-            content = self._load_file_with_fallback(file_path)
+            raw = file_path.read_bytes()
+            digest = hashlib.sha256(raw).hexdigest()
+            size = len(raw)
+            content = self._load_file_with_fallback(file_path, raw)
+            del raw
 
             # Extract entries
             entries = self._extract_entries(content)
@@ -272,7 +280,8 @@ class BaseParser(ABC):
                 successful_entries=len(processed_entries),
                 failed_entries=failed_count,
                 processing_time=processing_time,
-                file_size=file_path.stat().st_size,
+                file_size=size,
+                source_sha256=digest,
                 encoding_used=getattr(self, "_encoding_used", "utf-8"),
                 date_range=self._calculate_date_range(processed_entries),
                 categories=self._extract_categories(processed_entries),
@@ -291,7 +300,7 @@ class BaseParser(ABC):
                 error_code="PARSE_ERROR",
             ) from e
 
-    def _load_file_with_fallback(self, file_path: Path) -> Any:
+    def _load_file_with_fallback(self, file_path: Path, raw: bytes) -> Any:
         """
         Load file with encoding fallback.
 
@@ -309,7 +318,7 @@ class BaseParser(ABC):
                 continue
 
             try:
-                with open(file_path, "r", encoding=encoding) as f:
+                with io.TextIOWrapper(io.BytesIO(raw), encoding=encoding) as f:
                     content = self._parse_file_content(f.read())
                     self._encoding_used = encoding
                     return content

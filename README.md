@@ -183,6 +183,39 @@ The [timestamp research note](docs/research/timestamp-provenance.md) includes
 the synthetic before/after evidence and reproduction commands. No personal
 watch history is included in the fixtures.
 
+### Source evidence in HTML reports
+
+New parsing exports include `metadata.source_sha256` and `file_size` from the same
+bytes used for decoding. A digest identifies a byte sequence. It cannot prove
+authorship, completeness, or that the file came directly from a platform.
+
+Pass the parsing JSON or YAML directly to the template renderer. For a new CLI
+CSV, Excel or analysis export, supply its matching companion explicitly.
+
+```sh
+rabbitmirror report generate-report parsed.json template.html report.html
+rabbitmirror report generate-report events.csv template.html summary.html --provenance events.provenance.json
+```
+
+The renderer adds a source summary even when the template only shows accepted
+entries. Detected records equal accepted entries plus retained exclusions plus
+other parse failures. Counts refer to records detected in this file. They cannot
+account for events omitted before export. Legacy parsing exports without a
+source digest show it as unavailable.
+
+Keep the original, output and companion together in a separate directory per run.
+The companion contains private history. The automatic summary omits raw rows,
+but a custom template can still expose sensitive data. Review reports before sharing.
+The CLI checks the output bytes against the companion’s `artifact_sha256`.
+Two different sources can produce identical output bytes, so also compare
+`source_sha256` with the original file. A matching digest does not authenticate
+the companion. Older unbound companions can be used directly as parsing JSON,
+or regenerated from the original. Without explicit evidence, ordinary tabular
+reports have no source summary.
+
+Reproduce the omission and companion checks with
+`python -m pytest -o addopts= tests/test_source_evidence.py`.
+
 ### Advanced Usage
 
 #### Batch Processing

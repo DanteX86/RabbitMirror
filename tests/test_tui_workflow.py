@@ -1,6 +1,7 @@
 """Exercise the real parser/analysis/report APIs through the terminal UI."""
 
 import asyncio
+import hashlib
 import json
 from unittest.mock import patch
 
@@ -66,6 +67,10 @@ def test_tui_parse_analysis_and_report(tmp_path, monkeypatch):
             assert (report.parent / "history_dashboard.html").exists()
             provenance = json.loads(
                 (report.parent / "provenance.json").read_text(encoding="utf-8")
+            )
+            assert (
+                provenance["metadata"]["source_sha256"]
+                == hashlib.sha256(history.read_bytes()).hexdigest()
             )
             assert provenance["metadata"]["total_entries"] == 4
             assert provenance["metadata"]["successful_entries"] == 3

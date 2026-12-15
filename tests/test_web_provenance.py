@@ -1,5 +1,6 @@
 """Real uploaded HTML must retain parsing evidence in downloadable results."""
 
+import hashlib
 import io
 import json
 from pathlib import Path
@@ -37,6 +38,10 @@ def uploaded_history(web_client):
 def assert_complete_provenance(payload):
     assert len(payload["entries"]) == 7
     assert len(payload["excluded_entries"]) == 4
+    assert (
+        payload["metadata"]["source_sha256"]
+        == hashlib.sha256(FIXTURE.read_bytes()).hexdigest()
+    )
     assert payload["metadata"]["total_entries"] == 11
     assert payload["metadata"]["successful_entries"] == 7
     assert payload["metadata"]["failed_entries"] == 4

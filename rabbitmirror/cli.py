@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 
+import hashlib
 import json
 from datetime import datetime
 from pathlib import Path
@@ -175,6 +176,14 @@ def _report_parser_warnings(result: ParserResult) -> None:
             click.echo(f"Warning: {warning}", err=True)
 
 
+def _artifact_digest(path: str) -> str:
+    digest = hashlib.sha256()
+    with open(path, "rb") as source:
+        for block in iter(lambda: source.read(1024 * 1024), b""):
+            digest.update(block)
+    return digest.hexdigest()
+
+
 def _export_parser_result(
     result: ParserResult, output_path: Path, output_format: str
 ) -> str:
@@ -184,6 +193,7 @@ def _export_parser_result(
     payload = _parser_export_payload(result)
     output_file = exporter.export_data(payload, output_format, output_path.stem)
     if output_format in ("csv", "excel"):
+        payload["metadata"]["artifact_sha256"] = _artifact_digest(output_file)
         provenance_file = exporter.export_data(
             payload, "json", f"{output_path.stem}.provenance"
         )
@@ -205,10 +215,12 @@ def _export_analysis_result(
     from .export_formatter import ExportFormatter
 
     exporter = ExportFormatter(output_dir=str(output_path.parent))
-    provenance_file = exporter.export_data(
-        _parser_export_payload(result), "json", f"{output_path.stem}.provenance"
-    )
     output_file = exporter.export_data(data, output_format, output_path.stem)
+    payload = _parser_export_payload(result)
+    payload["metadata"]["artifact_sha256"] = _artifact_digest(output_file)
+    provenance_file = exporter.export_data(
+        payload, "json", f"{output_path.stem}.provenance"
+    )
     click.echo(
         f"Analysis input: {len(result.entries)} accepted of "
         f"{getattr(result, 'total_entries', len(result.entries))} source entries; "
@@ -503,6 +515,11 @@ def simulate(
 )
 @click.option("--theme", "-t", type=click.Choice(["light", "dark"]), default="light")
 @click.option("--include-viz", "-v", is_flag=True, help="Include visualizations")
+@click.option(
+    "--provenance",
+    type=click.Path(exists=True, dir_okay=False),
+    help="Explicit parsing companion JSON for a tabular or analysis export.",
+)
 def generate_report(
     data_file: str,
     template_file: str,
@@ -510,6 +527,7 @@ def generate_report(
     out_format: str,  # CLI option '--format' bound to parameter name
     theme: str,
     include_viz: bool,
+    provenance: Optional[str] = None,
 ):
     """Generate a report using a template.
 
@@ -523,13 +541,36 @@ def generate_report(
         from .report_generator import ReportGenerator
 
         exporter = ExportFormatter()
-        data = exporter.load_data(data_file)
+        destination = Path(output_file)
+        for source in (data_file, template_file, provenance):
+            if source and destination.exists() and destination.samefile(source):
+                raise ValueError("Report output would overwrite an input file")
+        companion = None
+        expected = None
+        if provenance:
+            companion = exporter.load_data(provenance)
+            meta = companion.get("metadata") if isinstance(companion, dict) else None
+            if (
+                not isinstance(meta, dict)
+                or "excluded_entries" not in companion
+                or not isinstance(meta.get("artifact_sha256"), str)
+            ):
+                raise ValueError("Companion does not match the selected export")
+            expected = meta["artifact_sha256"]
+        data = exporter.load_data(data_file, expected_sha256=expected)
+        if provenance:
+            if (
+                not isinstance(data, dict)
+                or "provenance" in data
+                or "excluded_entries" in data
+            ):
+                raise ValueError("Expected a separate tabular or analysis export")
 
         # Generate report
         template_path = Path(template_file)
         generator = ReportGenerator(template_dir=str(template_path.parent))
         template_name = template_path.name
-        generator.generate_report(data, template_name, output_file)
+        generator.generate_report(data, template_name, output_file, companion=companion)
         click.echo(f"✅ Generated report at {output_file}")
 
     except (
@@ -539,7 +580,7 @@ def generate_report(
         json.JSONDecodeError,
     ) as e:
         symbolic_logger.log_error("report_generation_error", e)
-        click.echo(f"❌ Error generating report: {str(e)}", err=True)
+        raise click.ClickException(f"Error generating report: {e}") from e
 
 
 # New Commands

@@ -18,6 +18,7 @@ def parser_export_payload(result: ParserResult) -> Dict[str, Any]:
             "failed_entries",
             "processing_time",
             "file_size",
+            "source_sha256",
             "encoding_used",
             "date_range",
             "categories",
