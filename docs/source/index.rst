@@ -1,9 +1,9 @@
 RabbitMirror Documentation
 =========================
 
-.. image:: https://img.shields.io/badge/python-3.8+-blue.svg
-   :target: https://www.python.org/downloads/release/python-380/
-   :alt: Python 3.8+
+.. image:: https://img.shields.io/badge/python-3.11+-blue.svg
+   :target: https://www.python.org/downloads/
+   :alt: Python 3.11+
 
 .. image:: https://img.shields.io/badge/license-MIT-green.svg
    :target: https://github.com/yourusername/RabbitMirror/blob/main/LICENSE

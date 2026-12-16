@@ -3,7 +3,7 @@
 This file provides guidance to WARP (warp.dev) when working with code in this repository.
 
 - Repository: RabbitMirror — Advanced YouTube Watch History Analysis Tool
-- Language/Tooling: Python 3.9+, pytest, click CLI, Textual TUI, Flask (optional web)
+- Language/Tooling: Python 3.11+, pytest, click CLI, Textual TUI, Flask (optional web)
 - Entry points: CLI (rabbitmirror), TUI (rabbitmirror tui), dev scripts via Makefile
 
 1) Common commands
@@ -45,7 +45,7 @@ Tests
 - Respect repo pytest config: see pytest.ini and pyproject.toml [tool.pytest.ini_options]
 
 GitHub Actions reference (read-only)
-- CI/CD: .github/workflows/ci.yml — matrix tests 3.9–3.12, lint, bandit, coverage upload
+- CI/CD: .github/workflows/ci.yml — matrix tests 3.11–3.12, lint, bandit, coverage upload
 - Tests: .github/workflows/test.yml — type check (mypy), pytest, coverage
 - Code Quality: .github/workflows/quality.yml — black, isort, flake8, pylint, bandit, mypy
 
@@ -88,7 +88,7 @@ Configuration system
 - Env support: RABBITMIRROR_* variables (see docs/configuration.md)
 
 Conventions and quality gates (from repo configs)
-- Python version: requires-python >= 3.9 (pyproject)
+- Python version: requires-python >= 3.11 (pyproject)
 - Linting thresholds and ignores are encoded in Makefile and tool configs
 - Coverage gates: pytest.ini sets --cov-fail-under=70; pyproject sets coverage.report fail_under=80 for local tools — respect both when running different entry points
 - Bandit skips: B101, B601; exclude tests/ and venvs (pyproject)

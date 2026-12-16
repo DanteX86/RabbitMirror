@@ -552,7 +552,7 @@ logger = logging.getLogger(__name__)
 
 ## Version Compatibility
 
-- **Python**: 3.8+
+- **Python**: 3.11+
 - **NumPy**: 1.19+
 - **Pandas**: 1.2+
 - **scikit-learn**: 0.24+

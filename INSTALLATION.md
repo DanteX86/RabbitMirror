@@ -65,7 +65,7 @@ rabbitmirror parse --help
 
 ## Requirements
 
-- Python 3.8+
+- Python 3.11+
 - Dependencies are automatically installed with pip
 
 ## Optional Dependencies
