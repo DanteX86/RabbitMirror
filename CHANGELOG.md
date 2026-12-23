@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed — 2026-12-23
+
+- Read event times from the Takeout page layout, where the time is plain text at
+  the end of each record. The parser looked only for a nested caption element, so
+  records in that layout were excluded as `missing_timestamp`. Their two side
+  cells are no longer counted as records. YouTube parser version is now 1.0.2.
+
 ### Fixed — 2026-11-28
 
 - Repair CI setup by selecting Ubuntu 24.04 for the supported Python matrix,

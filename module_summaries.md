@@ -389,7 +389,7 @@ ParserFactory.register_parser("custom_platform", CustomParser)
 **Parsing Process:**
 1. Format validation with YouTube-specific markers
 2. BeautifulSoup HTML parsing with lxml backend
-3. Entry extraction using CSS selectors (`div.content-cell`)
+3. Entry extraction using CSS selectors (`div.content-cell`, without Takeout side cells)
 4. Individual entry parsing with error recovery
 
 **Key Methods:**
