@@ -138,39 +138,33 @@ rabbitmirror analyze cluster data.html --visualization --format csv
 
 ---
 
-#### `analyze-suppression` - Content Suppression Analysis
+#### `activity-change` - Recorded Activity Comparison
 
-Analyze patterns that suggest content suppression or algorithmic filtering.
+Compare recorded viewing in the last period with the period before it. This describes what was watched; it cannot show suppression or explain a change.
 
 **Syntax:**
 ```bash
-rabbitmirror analyze analyze-suppression HISTORY_FILE [OPTIONS]
+rabbitmirror analyze activity-change HISTORY_FILE [OPTIONS]
 ```
 
 **Arguments:**
 - `HISTORY_FILE` - Path to history file
 
 **Options:**
-- `--period INTEGER` - Baseline period in days (default: 30)
-- `--output, -o PATH` - Output file for suppression data
+- `--period INTEGER` - Length in days of each compared period (default: 30, minimum: 1)
+- `--output, -o PATH` - Output file for the result
 - `--format, -f {json,csv,yaml,excel}` - Output format (default: json)
-- `--threshold, -t FLOAT` - Suppression threshold (default: 0.5)
-- `--category-filter, -cf TEXT` - Filter specific categories (multiple allowed)
 
 **Examples:**
 ```bash
-# Basic suppression analysis
-rabbitmirror analyze analyze-suppression data.html
-
-# Custom parameters
-rabbitmirror analyze analyze-suppression data.html --period 14 --threshold 0.7
-
-# Filter specific categories
-rabbitmirror analyze analyze-suppression data.html --category-filter news --category-filter politics
+rabbitmirror analyze activity-change watch-history.html
+rabbitmirror analyze activity-change watch-history.html --period 14 --output change.json
 ```
 
-**Input:** Parsed history data
-**Output:** Suppression analysis report
+**Input:** Watch history HTML
+**Output:** Comparison status, both windows, record count change, and channel share changes
+
+`analyze-suppression` was removed and now exits with an error that names this command.
 
 ---
 

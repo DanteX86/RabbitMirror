@@ -107,12 +107,11 @@ class DashboardGenerator:
                 cluster_file = self._generate_cluster_dashboard(data, output_path)
                 generated_files["cluster_dashboard"] = cluster_file
 
-            if "suppression_results" in data:
-                # Suppression analysis dashboard
-                suppression_file = self._generate_suppression_dashboard(
-                    data, output_path
+            if "activity_change" in data:
+                # Activity comparison dashboard
+                generated_files["activity_change_dashboard"] = (
+                    self._generate_activity_change_dashboard(data, output_path)
                 )
-                generated_files["suppression_dashboard"] = suppression_file
 
             if "patterns" in data:
                 # Pattern analysis dashboard
@@ -470,27 +469,35 @@ class DashboardGenerator:
 
         return dashboard_file
 
-    def _generate_suppression_dashboard(
+    def _generate_activity_change_dashboard(
         self, data: Dict[str, Any], output_path: Path
     ) -> Path:
-        """Generate dashboard for suppression analysis."""
-        suppression_data = data.get("suppression_results", {})
+        """Chart how each channel's share of recorded views changed."""
+        result = data["activity_change"]
+        changes = (result.get("channel_share_changes") or [])[:20]
 
         fig = go.Figure()
-
-        # Add suppression metrics visualization
-        if "suppression_scores" in suppression_data:
-            scores = suppression_data["suppression_scores"]
+        if changes:
             fig.add_trace(
-                go.Bar(x=list(range(len(scores))), y=scores, name="Suppression Scores")
+                go.Bar(
+                    x=[change["channel"] for change in changes],
+                    y=[change["change"] for change in changes],
+                    name="Change in share of recorded views",
+                )
+            )
+        else:
+            fig.add_annotation(
+                text=f"No channel comparison available ({result['status']})",
+                showarrow=False,
             )
 
         fig.update_layout(
-            title="Content Suppression Analysis",
+            title="Change in Recorded Viewing by Channel (not evidence of suppression)",
+            yaxis_tickformat="+.0%",
             template="plotly_dark" if self.theme == "dark" else "plotly_white",
         )
 
-        dashboard_file = output_path / "suppression_dashboard.html"
+        dashboard_file = output_path / "activity_change_dashboard.html"
         fig.write_html(str(dashboard_file))
 
         return dashboard_file

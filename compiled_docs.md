@@ -31,7 +31,7 @@ The documentation is organized into the following categories:
 **Key Sections:**
 - Installation and setup instructions
 - TUI and CLI usage examples
-- Analysis types (clustering, pattern detection, suppression analysis)
+- Analysis types (clustering, pattern detection, activity comparison)
 - Configuration management
 - Project structure overview
 - Troubleshooting guide

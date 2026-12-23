@@ -81,7 +81,7 @@ python run.py process parse your-watch-history.html --output parsed_data.json
 ### What analysis types are available?
 - **Clustering**: Group similar videos and discover viewing themes
 - **Pattern Detection**: Identify adversarial patterns and algorithmic manipulation
-- **Suppression Analysis**: Detect content suppression patterns
+- **Activity Change**: Compare recorded viewing in two adjacent periods
 - **Profile Simulation**: Generate synthetic viewing profiles
 - **Trend Analysis**: Track viewing patterns over time
 
@@ -141,7 +141,7 @@ python run.py config list
 Yes! You can customize:
 - **Clustering parameters**: `--eps`, `--min-samples`
 - **Pattern detection**: `--threshold`, `--min-confidence`
-- **Suppression analysis**: `--period`, `--threshold`
+- **Activity change**: `--period`
 - **Export formats**: `--format`
 
 ### Where are configuration files stored?

@@ -22,7 +22,7 @@
 - 🔄 **Cluster Videos**: Groups similar videos to find patterns
 
 ### Content Analysis
-- 📉 **Analyze Suppression**: Detects if certain content types are being suppressed
+- 📉 **Compare Activity**: Compares recorded viewing in the last two 30-day periods
 - 📊 **Trend Analysis**: Shows how viewing patterns change over time
 
 ### Advanced Tools

@@ -102,7 +102,7 @@ The file selection modal provides:
 
 📉 Content Analysis
 [Content analysis tools]
-[📉 Analyze Suppression] [📊 Trend Analysis]
+[📉 Compare Activity] [📊 Trend Analysis]
 
 📋 Advanced Tools
 [Advanced analysis features]
@@ -123,7 +123,7 @@ The file selection modal provides:
 #### Analysis Tools Available
 1. **Detect Patterns**: Adversarial pattern detection
 2. **Cluster Videos**: Video clustering using DBSCAN
-3. **Analyze Suppression**: Content suppression analysis
+3. **Compare Activity**: Recorded activity comparison
 4. **Trend Analysis**: Temporal pattern analysis
 5. **Simulate Profile**: Generate synthetic profiles
 6. **Generate Report**: Create comprehensive reports

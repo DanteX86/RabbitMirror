@@ -165,7 +165,7 @@ def test_all_undated_records_are_retained_in_json_export(tmp_path, cli_runner):
 
 @pytest.mark.parametrize(
     "command",
-    ["cluster", "detect-patterns", "analyze-suppression", "simulate", "trend-analysis"],
+    ["cluster", "detect-patterns", "activity-change", "simulate", "trend-analysis"],
 )
 def test_analysis_export_preserves_full_source_provenance(
     tmp_path, command, cli_runner

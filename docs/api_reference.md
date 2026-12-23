@@ -166,50 +166,20 @@ class AdversarialProfiler:
         pass
 ```
 
-### `rabbitmirror.suppression_index`
+### `rabbitmirror.activity_change`
 
-Analyzes content suppression patterns in recommendation systems.
+Compares recorded viewing in two adjacent periods. It cannot show suppression.
 
-#### SuppressionAnalyzer
+#### ActivityChange
 
 ```python
-class SuppressionAnalyzer:
-    """
-    Analyzer for detecting content suppression patterns.
+class ActivityChange:
+    def __init__(self, period_days: int = 30): ...
 
-    Args:
-        baseline_period (int): Baseline period in days
-        detection_threshold (float): Suppression detection threshold
-        categories (List[str]): Content categories to analyze
-    """
-
-    def __init__(self, baseline_period=30, detection_threshold=0.5, categories=None):
-        pass
-
-    def analyze_suppression(self, data: List[Dict]) -> Dict[str, Any]:
-        """
-        Analyze content suppression patterns.
-
-        Args:
-            data (List[Dict]): Video viewing history data
-
-        Returns:
-            Dict[str, Any]: Suppression analysis results
-        """
-        pass
-
-    def detect_category_suppression(self, data: List[Dict]) -> Dict[str, List]:
-        """
-        Detect suppression by content category.
-
-        Args:
-            data (List[Dict]): Video viewing history data
-
-        Returns:
-            Dict[str, List]: Suppressed categories with details
-        """
-        pass
+    def compare(self, entries: List[Dict[str, Any]]) -> Dict[str, Any]: ...
 ```
+
+`status` is `compared`, `insufficient_history`, `no_previous_activity`, or `no_entries`. `record_count_change` and `channel_share_changes` are `None` unless the periods were compared; `channel_share_changes` is also `None` when either period names no channels.
 
 ### `rabbitmirror.trend_analyzer`
 
@@ -461,14 +431,15 @@ def detect_outliers(data: np.ndarray, method: str = 'isolation_forest') -> List[
 ```python
 from rabbitmirror import (
     HistoryParser, ClusterEngine, AdversarialProfiler,
-    SuppressionAnalyzer, TrendAnalyzer, ExportFormatter
+    TrendAnalyzer, ExportFormatter
 )
+from rabbitmirror.activity_change import ActivityChange
 
 # Initialize components
 parser = HistoryParser()
 cluster_engine = ClusterEngine()
 profiler = AdversarialProfiler()
-suppression_analyzer = SuppressionAnalyzer()
+activity_change = ActivityChange()
 trend_analyzer = TrendAnalyzer()
 exporter = ExportFormatter()
 
@@ -478,7 +449,7 @@ data = parser.parse('watch-history.html')
 # Perform analysis
 clusters = cluster_engine.cluster_videos(data['entries'])
 patterns = profiler.detect_patterns(data['entries'])
-suppression = suppression_analyzer.analyze_suppression(data['entries'])
+change = activity_change.compare(data['entries'])
 trends = trend_analyzer.analyze_temporal_patterns(data['entries'])
 
 # Export results
@@ -486,7 +457,7 @@ results = {
     'parsed_data': data,
     'clusters': clusters,
     'patterns': patterns,
-    'suppression': suppression,
+    'activity_change': change,
     'trends': trends
 }
 

@@ -20,8 +20,8 @@ RabbitMirror is maintained as an independent research project. Its source, tests
 
 Watch history records observed activity. It does not by itself establish why a recommendation appeared, whether content was intentionally suppressed, or how YouTube's internal recommendation system made a decision. Changes in the records can have several explanations, including viewing choices, available content, and incomplete exports.
 
-- **Pattern labels are exploratory.** Outputs from `AdversarialProfiler` and `SuppressionIndex` are heuristic indicators for further investigation. A field named `confidence` is not a calibrated probability of manipulation.
-- **Suppression analysis has implementation limits.** The current [suppression module](rabbitmirror/suppression_index.py) splits ordered entries in half for comparison; its temporal-pattern method is a placeholder that returns an empty result.
+- **Pattern labels are exploratory.** Outputs from `AdversarialProfiler` are heuristic indicators for further investigation. A field named `confidence` is not a calibrated probability of manipulation.
+- **Watch history cannot show suppression.** The earlier suppression score was removed because it stayed at or near zero whatever the history contained; discard any results from it. The [activity comparison](rabbitmirror/activity_change.py) that replaces it describes changes in recorded viewing, not their cause.
 - **Review timestamp provenance before temporal analysis.** The [YouTube parser](rabbitmirror/parsers/youtube_parser.py) preserves missing/invalid timestamps as excluded evidence rather than substituting the current time. Its established `timestamp` field is local wall time; `timestamp_utc` is populated only for resolved offsets. See the [reproducibility research note](docs/research/timestamp-provenance.md) before comparing times across zones.
 
 Use findings to formulate and test research questions, with the source data, method, and limitations documented alongside the result.
@@ -40,7 +40,7 @@ Use findings to formulate and test research questions, with the source data, met
 ### 🔍 **Core Analysis Capabilities**
 - **Pattern Detection**: Flag repetition, unusual sequences, and other heuristic patterns for review
 - **Content Clustering**: Group similar videos and discover viewing themes
-- **Suppression Analysis**: Compare activity records using the project's exploratory suppression metrics
+- **Activity Change**: Compare recorded viewing in two adjacent periods
 - **Profile Simulation**: Generate synthetic viewing profiles for testing
 - **Temporal Analysis**: Track viewing patterns over time
 
@@ -153,9 +153,9 @@ rabbitmirror analyze cluster your-watch-history.html --output clusters.json --vi
 rabbitmirror analyze detect-patterns your-watch-history.html --threshold 0.7 --output patterns.json
 ```
 
-#### Analyze Content Suppression
+#### Compare Recorded Activity
 ```bash
-rabbitmirror analyze analyze-suppression your-watch-history.html --period 30 --output suppression.json
+rabbitmirror analyze activity-change your-watch-history.html --period 30 --output activity-change.json
 ```
 
 #### Generate Profile Simulation
@@ -241,7 +241,7 @@ python run.py report generate-report data.json template.html report.html --forma
 ### Command Groups
 
 - **`process`**: Data processing commands (parse, batch-process)
-- **`analyze`**: Analysis commands (cluster, detect-patterns, analyze-suppression, simulate)
+- **`analyze`**: Analysis commands (cluster, detect-patterns, activity-change, simulate)
 - **`report`**: Report generation commands (generate-report)
 - **`utils`**: Utility commands
 - **`config`**: Configuration commands
@@ -332,9 +332,8 @@ RabbitMirror supports multiple output formats:
 - `--threshold`: Similarity threshold for pattern detection (default: 0.7)
 - `--min-confidence`: Minimum confidence for pattern validity (default: 0.5)
 
-#### Suppression Analysis Parameters
-- `--period`: Baseline period in days (default: 30)
-- `--threshold`: Suppression detection threshold (default: 0.5)
+#### Activity Change Parameters
+- `--period`: Length in days of each compared period (default: 30)
 
 ## 🛠️ Troubleshooting
 
@@ -394,7 +393,7 @@ RabbitMirror/
 │   ├── parser.py                # HTML parsing logic
 │   ├── cluster_engine.py        # Video clustering algorithms
 │   ├── adversarial_profiler.py  # Pattern detection engine
-│   ├── suppression_index.py     # Suppression analysis
+│   ├── activity_change.py       # Recorded activity comparison
 │   ├── profile_simulator.py     # Profile simulation
 │   ├── report_generator.py      # Report generation
 │   ├── export_formatter.py      # Data export utilities
@@ -429,13 +428,12 @@ Groups similar videos based on:
 - Viewing frequency
 - Content categories
 
-### 3. **Suppression Analysis**
-Compares two portions of the supplied history using:
-- Recorded view counts
-- Category distributions, when categories are present
-- Relative changes between the compared portions
+### 3. **Activity Change**
+Compares the last `--period` days of the history with the same number of days before them:
+- Change in the number of recorded views
+- Change in each channel's share of records that name a channel
 
-The current implementation uses a midpoint split of ordered records and does not implement temporal-pattern analysis. Its "suppression" labels describe exploratory comparisons, not confirmed content suppression.
+If the history is too short, or the earlier period is empty, the result says so and reports no change. A difference describes what was recorded as watched. It does not show that content was suppressed.
 
 ### 4. **Profile Simulation**
 Generates synthetic profiles for:
@@ -472,7 +470,7 @@ These examples are illustrative, not measured findings. Check the output of your
 {
   "patterns": [
     {
-      "type": "suppression",
+      "type": "topic_shift",
       "confidence": 0.85,
       "description": "Fewer political-content records in the compared watch-history segments",
       "timeframe": "2023-11-01 to 2023-11-30",
@@ -580,8 +578,8 @@ python run.py analyze cluster watch-history.html --output clusters.json
 # 3. Detect patterns
 python run.py analyze detect-patterns watch-history.html --output patterns.json
 
-# 4. Analyze suppression
-python run.py analyze analyze-suppression watch-history.html --output suppression.json
+# 4. Compare recorded activity
+python run.py analyze activity-change watch-history.html --output activity-change.json
 
 # 5. Generate comprehensive report
 python run.py report generate-report parsed.json template.html report.html
@@ -599,7 +597,7 @@ mkdir -p $OUTPUT_DIR
 python run.py process parse $HISTORY_FILE --output $OUTPUT_DIR/parsed.json
 python run.py analyze cluster $HISTORY_FILE --output $OUTPUT_DIR/clusters.json
 python run.py analyze detect-patterns $HISTORY_FILE --output $OUTPUT_DIR/patterns.json
-python run.py analyze analyze-suppression $HISTORY_FILE --output $OUTPUT_DIR/suppression.json
+python run.py analyze activity-change $HISTORY_FILE --output $OUTPUT_DIR/activity-change.json
 
 echo "Analysis complete! Results saved to $OUTPUT_DIR/"
 ```

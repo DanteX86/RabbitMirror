@@ -143,7 +143,7 @@ rabbitmirror:
       enabled: true
       sensitivity: 0.7
       min_confidence: 0.6
-      pattern_types: ["suppression", "manipulation", "echo_chamber"]
+      pattern_types: ["manipulation", "echo_chamber"]
 
     trend_analysis:
       enabled: true
@@ -221,14 +221,6 @@ Controls various analysis modules and their behavior.
 | `pattern_detection_min_confidence` | float | 0.6 | Minimum confidence threshold |
 | `pattern_detection_types` | array | ["all"] | Types of patterns to detect |
 
-#### Suppression Analysis
-
-| Option | Type | Default | Description |
-|--------|------|---------|-------------|
-| `suppression_baseline_period` | integer | 30 | Baseline period in days |
-| `suppression_detection_threshold` | float | 0.5 | Detection threshold |
-| `suppression_categories` | array | [] | Specific categories to analyze |
-
 #### Trend Analysis
 
 | Option | Type | Default | Description |
@@ -245,10 +237,6 @@ Controls various analysis modules and their behavior.
 rabbitmirror config set pattern_detection_enabled true
 rabbitmirror config set pattern_detection_sensitivity 0.8
 rabbitmirror config set pattern_detection_min_confidence 0.7
-
-# Suppression analysis settings
-rabbitmirror config set suppression_baseline_period 45
-rabbitmirror config set suppression_detection_threshold 0.6
 
 # Trend analysis settings
 rabbitmirror config set trend_window_size 14
@@ -685,8 +673,6 @@ RabbitMirror maintains backward compatibility for configuration files:
   "pattern_detection_enabled": true,
   "pattern_detection_sensitivity": 0.7,
   "pattern_detection_min_confidence": 0.6,
-  "suppression_baseline_period": 30,
-  "suppression_detection_threshold": 0.5,
   "trend_analysis_enabled": true,
   "trend_window_size": 7,
   "trend_smoothing_factor": 0.3,

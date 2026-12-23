@@ -287,29 +287,14 @@ RabbitMirrorError
 
 ---
 
-### Suppression Index (`rabbitmirror/suppression_index.py`)
+### Activity Change (`rabbitmirror/activity_change.py`)
 
-**Purpose:** Content suppression detection and algorithmic bias analysis
+**Purpose:** Compare recorded viewing in two adjacent periods
 
 **Key Classes:**
-- `SuppressionIndex`: Algorithmic bias detection engine
+- `ActivityChange`: Reports record count and channel share changes, or why they are unavailable
 
-**Analysis Types:**
-- **Content Suppression**: Detection of artificially reduced content visibility
-- **Recommendation Bias**: Analysis of algorithmic recommendation patterns
-- **Algorithmic Manipulation**: Identification of non-organic viewing patterns
-
-**Detection Methods:**
-- Baseline period comparison
-- Expected vs actual distribution analysis
-- Category-specific suppression scoring
-- Temporal pattern anomaly detection
-
-**Metrics:**
-- Suppression scores (0.0-1.0 scale)
-- Statistical confidence levels
-- Category-specific bias indicators
-- Temporal consistency measures
+**Limit:** Watch history cannot show suppression or explain a change.
 
 ---
 
@@ -579,7 +564,7 @@ ParserFactory.register_parser("custom_platform", CustomParser)
 **Supported Schemas:**
 1. **Watch History**: Video entries with metadata validation
 2. **Cluster Analysis**: Clustering results structure validation
-3. **Suppression Analysis**: Bias detection results validation
+3. **Activity Change**: Recorded activity comparison validation
 4. **Pattern Analysis**: Behavioral pattern results validation
 
 **Validation Features:**
@@ -652,7 +637,7 @@ ParserFactory.register_parser("custom_platform", CustomParser)
 **Dashboard Types:**
 - History analysis dashboard
 - Cluster analysis visualization
-- Suppression analysis charts
+- Activity change charts
 - Pattern detection displays
 
 **Themes:**
@@ -805,7 +790,7 @@ ParserFactory.register_parser("custom_platform", CustomParser)
 **Dependency Flow:**
 ```
 CLI Layer
-├── Analysis Engines (cluster, adversarial, trend, suppression)
+├── Analysis Engines (cluster, adversarial, trend, activity change)
 ├── Parser Framework (factory → platform parsers)
 ├── Utility Modules (export, validation, logging)
 └── Database Layer (models, session management)

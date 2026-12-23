@@ -1,6 +1,7 @@
 import jsonschema
 import pytest
 
+from rabbitmirror.activity_change import ActivityChange
 from rabbitmirror.schema_validator import SchemaValidator
 
 
@@ -24,7 +25,7 @@ class TestSchemaValidator:
         expected_schemas = [
             "watch_history",
             "cluster_analysis",
-            "suppression_analysis",
+            "activity_change",
             "pattern_analysis",
             "simulation_results",
         ]
@@ -177,19 +178,18 @@ class TestSchemaValidator:
         schema = validator.get_schema("nonexistent")
         assert schema is None
 
-    def test_suppression_analysis_schema(self):
-        """Test suppression analysis specific schema validation."""
+    def test_activity_change_schema_accepts_real_output(self):
+        """The schema must describe what the analysis actually returns."""
+        entries = [
+            {"timestamp": f"2026-{month:02d}-15T12:00:00", "channel": "A"}
+            for month in (1, 2, 3)
+        ]
         validator = SchemaValidator()
-
-        valid_suppression_data = {
-            "suppression_results": {
-                "suppression_scores": [0.1, 0.5, 0.9],
-                "baseline_period_days": 30,
-            }
-        }
-
-        result = validator.validate(valid_suppression_data, "suppression_analysis")
-        assert result is True
+        for result in (
+            ActivityChange(28).compare(entries),
+            ActivityChange(28).compare([]),
+        ):
+            assert validator.validate(result, "activity_change") is True
 
     def test_pattern_analysis_schema(self):
         """Test pattern analysis specific schema validation."""
