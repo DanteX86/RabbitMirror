@@ -8,7 +8,7 @@ from unittest.mock import MagicMock, patch
 import pytest
 
 from rabbitmirror.activity_change import ActivityChange
-from rabbitmirror.adversarial_profiler import AdversarialProfiler
+from rabbitmirror.activity_counts import ActivityCounts
 from rabbitmirror.cluster_engine import ClusterEngine
 from rabbitmirror.config_manager import ConfigManager
 from rabbitmirror.export_formatter import ExportFormatter
@@ -82,21 +82,13 @@ class TestComponentIntegration:
         assert isinstance(trends, dict)
         assert any(key in trends for key in ["trends", "date_range", "patterns"])
 
-    def test_parser_to_adversarial_profiler_integration(
-        self, temp_upload_file, sample_parsed_data
-    ):
-        """Test integration between parser and adversarial profiler."""
-        # Parse the data
-        parser = HistoryParser(str(temp_upload_file), "youtube")
-        parsed_result = parser.parse()
+    def test_parser_to_activity_counts_integration(self, temp_upload_file):
+        """Test that parsed entries can be counted."""
+        parsed_result = HistoryParser(str(temp_upload_file), "youtube").parse()
 
-        # Run adversarial profiling
-        profiler = AdversarialProfiler()
-        patterns = profiler.identify_adversarial_patterns(sample_parsed_data)
+        counts = ActivityCounts().count(parsed_result.entries)
 
-        # Verify profiling results
-        assert isinstance(patterns, dict)
-        assert any(key in patterns for key in ["patterns", "risk_score", "analysis"])
+        assert counts["records"] == len(parsed_result.entries)
 
     def test_parser_to_activity_change_integration(self, temp_upload_file):
         """Test that parsed entries can be compared."""
@@ -121,25 +113,25 @@ class TestComponentIntegration:
         # Step 2: Run all analyses
         cluster_engine = ClusterEngine()
         trend_analyzer = TrendAnalyzer()
-        adversarial_profiler = AdversarialProfiler()
+        activity_counts = ActivityCounts()
         activity_change = ActivityChange()
 
         # Execute all analyses
         clusters = cluster_engine.cluster_videos(parsed_data)
         trends = trend_analyzer.analyze_trends(parsed_data)
-        patterns = adversarial_profiler.identify_adversarial_patterns(parsed_data)
+        counts = activity_counts.count(parsed_data)
         change = activity_change.compare(parsed_data)
 
         # Verify all components produced results
         assert all(
-            isinstance(result, dict) for result in [clusters, trends, patterns, change]
+            isinstance(result, dict) for result in [clusters, trends, counts, change]
         )
 
         # Step 3: Combine results
         combined_results = {
             "clusters": clusters,
             "trends": trends,
-            "patterns": patterns,
+            "activity_counts": counts,
             "activity_change": change,
             "total_videos": len(parsed_data),
         }
@@ -219,7 +211,7 @@ class TestComponentIntegration:
         components = [
             ClusterEngine(),
             TrendAnalyzer(),
-            AdversarialProfiler(),
+            ActivityCounts(),
             ActivityChange(),
         ]
 
@@ -229,8 +221,8 @@ class TestComponentIntegration:
                     result = component.cluster_videos(malformed_data)
                 elif hasattr(component, "analyze_trends"):
                     result = component.analyze_trends(malformed_data)
-                elif hasattr(component, "identify_adversarial_patterns"):
-                    result = component.identify_adversarial_patterns(malformed_data)
+                elif hasattr(component, "count"):
+                    result = component.count(malformed_data)
                 elif hasattr(component, "compare"):
                     result = component.compare(malformed_data)
 
@@ -280,20 +272,17 @@ class TestComponentIntegration:
             except Exception as e:
                 errors.append(f"Trend analysis error: {e}")
 
-        def run_adversarial_analysis():
+        def run_activity_counts():
             try:
-                profiler = AdversarialProfiler()
-                results["patterns"] = profiler.identify_adversarial_patterns(
-                    sample_parsed_data
-                )
+                results["activity_counts"] = ActivityCounts().count(sample_parsed_data)
             except Exception as e:
-                errors.append(f"Adversarial analysis error: {e}")
+                errors.append(f"Activity counts error: {e}")
 
         # Run analyses concurrently
         threads = [
             threading.Thread(target=run_cluster_analysis),
             threading.Thread(target=run_trend_analysis),
-            threading.Thread(target=run_adversarial_analysis),
+            threading.Thread(target=run_activity_counts),
         ]
 
         for thread in threads:
@@ -305,7 +294,7 @@ class TestComponentIntegration:
         # Check that all analyses completed successfully
         # Note: signal-related errors are expected in threaded environments
         assert len(errors) == 0, f"Errors occurred: {errors}"
-        # At least trend and adversarial analysis should work
+        # At least trend analysis and activity counts should work
         assert len(results) >= 2
         assert all(isinstance(result, dict) for result in results.values())
 
@@ -327,16 +316,16 @@ class TestComponentIntegration:
         for i in range(5):
             cluster_engine = ClusterEngine()
             trend_analyzer = TrendAnalyzer()
-            profiler = AdversarialProfiler()
+            activity_counts = ActivityCounts()
 
             # Run analyses
             clusters = cluster_engine.cluster_videos(sample_parsed_data)
             trends = trend_analyzer.analyze_trends(sample_parsed_data)
-            patterns = profiler.identify_adversarial_patterns(sample_parsed_data)
+            counts = activity_counts.count(sample_parsed_data)
 
             # Clear references
-            del cluster_engine, trend_analyzer, profiler
-            del clusters, trends, patterns
+            del cluster_engine, trend_analyzer, activity_counts
+            del clusters, trends, counts
 
             # Force garbage collection
             gc.collect()

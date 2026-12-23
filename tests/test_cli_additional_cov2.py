@@ -6,12 +6,12 @@ from rabbitmirror.cli import analyze_group, completion, config_group
 
 
 class TestMoreCLICoverage:
-    def test_detect_patterns_parser_error(self, tmp_path: Path):
+    def test_activity_counts_parser_error(self, tmp_path: Path):
         # Invalid HTML file that parser cannot handle, should trigger RabbitMirrorError path
         bad = tmp_path / "bad.html"
         bad.write_text("not a valid history export", encoding="utf-8")
         runner = CliRunner()
-        res = runner.invoke(analyze_group.commands["detect-patterns"], [str(bad)])
+        res = runner.invoke(analyze_group.commands["activity-counts"], [str(bad)])
         assert res.exit_code == 1 or res.exit_code == 0
         assert "❌" in res.output or "error" in res.output.lower()
 

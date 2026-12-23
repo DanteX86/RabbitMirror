@@ -2,7 +2,7 @@
 
 ## Overview
 
-RabbitMirror is an advanced YouTube Watch History Analysis Tool designed to provide deep insights into viewing behavior, detect potential algorithmic manipulation, and offer both command-line and web-based interfaces for comprehensive analysis capabilities. This document provides a compilation of the project's documentation, including cross-references between documentation files and code.
+RabbitMirror is an advanced YouTube Watch History Analysis Tool designed to provide deep insights into viewing behavior, and offer both command-line and web-based interfaces for comprehensive analysis capabilities. This document provides a compilation of the project's documentation, including cross-references between documentation files and code.
 
 **Version:** 1.0.0
 **Documentation Compiled:** January 27, 2025
@@ -31,7 +31,7 @@ The documentation is organized into the following categories:
 **Key Sections:**
 - Installation and setup instructions
 - TUI and CLI usage examples
-- Analysis types (clustering, pattern detection, activity comparison)
+- Analysis types (clustering, activity counts, activity comparison)
 - Configuration management
 - Project structure overview
 - Troubleshooting guide
@@ -188,7 +188,7 @@ The documentation is organized into the following categories:
 - rabbitmirror/__init__.py
 - rabbitmirror/parser.py
 - rabbitmirror/cluster_engine.py
-- rabbitmirror/adversarial_profiler.py
+- rabbitmirror/activity_counts.py
 
 ### docs/configuration.md
 
@@ -356,7 +356,7 @@ The documentation is organized into the following categories:
 - [docs/api_reference.md](#docsapi_referencemd)
 
 **Code References:**
-- rabbitmirror/adversarial_profiler.py
+- rabbitmirror/activity_counts.py
 - rabbitmirror/cluster_engine.py
 - rabbitmirror/trend_analyzer.py
 
@@ -405,17 +405,10 @@ The documentation is organized into the following categories:
 - [algorithm_details.md](#algorithm_detailsmd)
 - [PERFORMANCE_ANALYSIS_REPORT.md](#performance_analysis_reportmd)
 
-### rabbitmirror/adversarial_profiler.py
+### rabbitmirror/activity_counts.py
 
 **Type:** Analysis Module
-**Summary:** Advanced pattern detection for algorithmic manipulation with 26 configurable parameters and comprehensive behavioral analysis.
-
-**Key Features:**
-- Psychological pattern analysis
-- Motivational pattern detection
-- Social dynamics analysis
-- Advanced content preferences
-- Comprehensive confidence scoring system
+**Summary:** Plain counts of repeats, rapid starts, sessions and viewing times, with no score.
 
 **Cross-References:**
 - [algorithm_details.md](#algorithm_detailsmd)
@@ -439,7 +432,7 @@ The documentation is organized into the following categories:
 |------|---------|-------------|------------------------|
 | rabbitmirror/parser.py | HistoryParser | parse, _parse_with_fallback, _extract_entries, _convert_timestamp | High |
 | rabbitmirror/cluster_engine.py | ClusterEngine | cluster_videos | High |
-| rabbitmirror/adversarial_profiler.py | AdversarialProfiler | detect_patterns, analyze_patterns | Medium |
+| rabbitmirror/activity_counts.py | ActivityCounts | count | High |
 | rabbitmirror/cli.py | (functions) | main, process, analyze, report, config, tui | High |
 
 ### Utility Modules
@@ -497,7 +490,7 @@ RabbitMirror/
     ├── __init__.py                    # Package initialization
     ├── parser.py                      # Parsing module
     ├── cluster_engine.py              # Clustering module
-    ├── adversarial_profiler.py        # Pattern detection
+    ├── activity_counts.py             # Plain activity counts
     └── ...                            # Other modules
 ```
 

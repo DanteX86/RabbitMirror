@@ -29,11 +29,6 @@ rabbitmirror:
       window_size: 7
       metrics: ["daily_count", "hourly_distribution", "category_trends"]
 
-    adversarial_profiling:
-      enabled: true
-      max_depth: 10
-      behavioral_patterns: ["viewing_time", "category_preference", "temporal_patterns"]
-
   # Visualization settings
   visualization:
     dashboard:

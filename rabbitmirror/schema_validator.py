@@ -178,49 +178,40 @@ class SchemaValidator:
                     "channel_share_changes",
                 ],
             },
-            "pattern_analysis": {
+            "activity_counts": {
                 "$schema": "http://json-schema.org/draft-07/schema#",
-                "title": "Pattern Analysis Results Schema",
+                "title": "Activity Counts Schema",
                 "type": "object",
                 "properties": {
-                    "patterns": {
-                        "type": "object",
-                        "properties": {
-                            "pattern_scores": {
-                                "type": "array",
-                                "items": {"type": "number", "minimum": 0, "maximum": 1},
-                                "description": "Pattern detection confidence scores",
-                            },
-                            "detected_patterns": {
-                                "type": "array",
-                                "items": {
-                                    "type": "object",
-                                    "properties": {
-                                        "pattern_type": {"type": "string"},
-                                        "confidence": {
-                                            "type": "number",
-                                            "minimum": 0,
-                                            "maximum": 1,
-                                        },
-                                        "description": {"type": "string"},
-                                        "affected_videos": {
-                                            "type": "array",
-                                            "items": {"type": "string"},
-                                        },
-                                    },
-                                    "required": ["pattern_type", "confidence"],
-                                },
-                            },
-                            "similarity_threshold": {
-                                "type": "number",
-                                "minimum": 0,
-                                "maximum": 1,
-                            },
-                        },
-                        "required": ["pattern_scores"],
-                    }
+                    "interpretation": {"type": "string"},
+                    "records": {"type": "integer", "minimum": 0},
+                    "repeat_views": {"type": "integer", "minimum": 0},
+                    "back_to_back_repeats": {"type": "integer", "minimum": 0},
+                    "rapid_starts": {"type": "integer", "minimum": 0},
+                    "sessions": {"type": "integer", "minimum": 0},
+                    "records_by_hour": {
+                        "type": "array",
+                        "items": {"type": "integer", "minimum": 0},
+                        "minItems": 24,
+                        "maxItems": 24,
+                    },
+                    "records_by_weekday": {
+                        "type": "array",
+                        "items": {"type": "integer", "minimum": 0},
+                        "minItems": 7,
+                        "maxItems": 7,
+                    },
                 },
-                "required": ["patterns"],
+                "required": [
+                    "interpretation",
+                    "records",
+                    "repeat_views",
+                    "back_to_back_repeats",
+                    "rapid_starts",
+                    "sessions",
+                    "records_by_hour",
+                    "records_by_weekday",
+                ],
             },
             "simulation_results": {
                 "$schema": "http://json-schema.org/draft-07/schema#",

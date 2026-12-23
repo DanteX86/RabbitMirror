@@ -33,7 +33,7 @@ def test_data():
             "features": [[1.0, 2.0], [1.5, 1.8], [0.9, 2.1]],
         },
         "activity_change": ActivityChange().compare([]),
-        "patterns": {"pattern_scores": [0.8, 0.6, 0.9]},
+        "activity_counts": {"records_by_hour": [1] * 24},
     }
 
 
@@ -153,21 +153,21 @@ class TestDashboardGenerator:
         content = files["activity_change_dashboard"].read_text(encoding="utf-8")
         assert "No channel comparison available (no_entries)" in content
 
-    def test_pattern_dashboard_generation(self, tmp_path):
-        """Test pattern analysis dashboard generation."""
+    def test_activity_counts_dashboard_generation(self, tmp_path):
+        """Test views-by-hour dashboard generation."""
         dashboard = DashboardGenerator()
-        pattern_data = {"patterns": {"pattern_scores": [0.2, 0.4, 0.6, 0.8]}}
-        output_dir = tmp_path / "pattern_test"
+        counts_data = {"activity_counts": {"records_by_hour": list(range(24))}}
+        output_dir = tmp_path / "counts_test"
 
-        generated_files = dashboard.generate_dashboard(pattern_data, output_dir)
+        generated_files = dashboard.generate_dashboard(counts_data, output_dir)
 
-        assert "pattern_dashboard" in generated_files
-        assert generated_files["pattern_dashboard"].exists()
+        assert "activity_counts_dashboard" in generated_files
+        assert generated_files["activity_counts_dashboard"].exists()
 
         # Verify file content
-        with open(generated_files["pattern_dashboard"], "r") as f:
+        with open(generated_files["activity_counts_dashboard"], "r") as f:
             content = f.read()
-        assert "Adversarial Pattern Analysis" in content
+        assert "Recorded Views by Hour of Day" in content
 
     def test_index_dashboard_generation(self, test_data, tmp_path):
         """Test index dashboard generation when multiple components exist."""

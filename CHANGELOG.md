@@ -23,12 +23,25 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   dashboard read a field the analysis never produced, and `--threshold` and
   `--category-filter` had no effect. **Discard earlier suppression results.**
 - `analyze analyze-suppression` now exits with an error naming its replacement.
+- **Breaking:** Remove `AdversarialProfiler`, its risk score and confidence values,
+  the `pattern_analysis` schema and the pattern dashboard. The score subtracted
+  entropy measured in bits as if it could not exceed 1, so ordinary histories
+  scored below zero. In synthetic tests, histories of replayed music scored higher
+  than histories containing automated viewing, even with entropy rescaled.
+  `--min-confidence` and `--pattern-types` had no effect, some short titles caused
+  a crash, and the dashboard read a field the analysis never produced. **Discard
+  earlier risk scores and confidence values.**
+- `analyze detect-patterns` now exits with an error naming its replacement.
+- Remove the TUI threshold inputs, which only affected the removed analysis.
 
 ### Added — 2026-12-23
 
 - Add `ActivityChange` and `analyze activity-change`, which compare recorded
   viewing in two adjacent, equal-length periods and report when the history cannot
   support a comparison. Results describe recorded viewing, not suppression.
+- Add `ActivityCounts` and `analyze activity-counts`, which count repeats, rapid
+  starts, sessions and viewing times. Results have no score and are not evidence
+  of automation or manipulation.
 
 ### Fixed — 2026-11-28
 

@@ -66,7 +66,7 @@ rabbitmirror/
 │   ├── cli.py             # Command-line interface
 │   ├── parser.py          # HTML parsing logic
 │   ├── cluster_engine.py  # Video clustering
-│   ├── adversarial_profiler.py  # Pattern detection
+│   ├── activity_counts.py       # Plain activity counts
 │   ├── profile_simulator.py     # Profile simulation
 │   ├── export_formatter.py      # Data export
 │   ├── activity_change.py       # Recorded activity comparison

@@ -35,13 +35,7 @@ try:
 except ImportError:
     TREND_ANALYZER_AVAILABLE = False
 
-try:
-    from rabbitmirror.adversarial_profiler import AdversarialProfiler
-
-    ADVERSARIAL_PROFILER_AVAILABLE = True
-except ImportError:
-    ADVERSARIAL_PROFILER_AVAILABLE = False
-
+from rabbitmirror.activity_counts import ActivityCounts
 from rabbitmirror.config_manager import ConfigManager
 from rabbitmirror.dashboard_generator import DashboardGenerator
 from rabbitmirror.export_formatter import ExportFormatter
@@ -153,16 +147,12 @@ class TestCoreFunctionality:
         assert trend_result is not None
         assert isinstance(trend_result, dict)
 
-    @pytest.mark.skipif(
-        not ADVERSARIAL_PROFILER_AVAILABLE, reason="AdversarialProfiler not available"
-    )
-    def test_adversarial_pattern_detection(self, sample_entries):
-        """Test adversarial pattern detection."""
-        profiler = AdversarialProfiler()
-        pattern_result = profiler.identify_adversarial_patterns(sample_entries)
+    def test_activity_counts(self, sample_entries):
+        """Test that every sample entry is counted."""
+        counts = ActivityCounts().count(sample_entries)
 
-        assert pattern_result is not None
-        assert isinstance(pattern_result, dict)
+        assert counts["records"] == len(sample_entries)
+        assert sum(counts["records_by_hour"]) == len(sample_entries)
 
     def test_dashboard_generation(self, sample_entries, tmp_path):
         """Test dashboard generation functionality."""

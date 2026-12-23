@@ -7,7 +7,7 @@ RabbitMirror is a comprehensive Python tool for analyzing YouTube watch history 
 
 ### What makes RabbitMirror different from other tools?
 - **Privacy-First**: All processing happens locally on your device
-- **Comprehensive Analysis**: Multiple analysis types from basic clustering to advanced pattern detection
+- **Comprehensive Analysis**: Multiple analysis types from clustering to activity counts and comparisons
 - **Robust Error Handling**: Advanced error recovery with circuit breakers and retry mechanisms
 - **Extensible**: Modular design allows for easy extension and customization
 - **Research-Ready**: Perfect for academic research and algorithmic auditing
@@ -80,7 +80,7 @@ python run.py process parse your-watch-history.html --output parsed_data.json
 
 ### What analysis types are available?
 - **Clustering**: Group similar videos and discover viewing themes
-- **Pattern Detection**: Identify adversarial patterns and algorithmic manipulation
+- **Activity Counts**: Count repeats, rapid starts, sessions and viewing times
 - **Activity Change**: Compare recorded viewing in two adjacent periods
 - **Profile Simulation**: Generate synthetic viewing profiles
 - **Trend Analysis**: Track viewing patterns over time
@@ -140,7 +140,7 @@ python run.py config list
 ### Can I customize analysis parameters?
 Yes! You can customize:
 - **Clustering parameters**: `--eps`, `--min-samples`
-- **Pattern detection**: `--threshold`, `--min-confidence`
+- **Activity counts**: `--rapid-minutes`, `--session-gap`
 - **Activity change**: `--period`
 - **Export formats**: `--format`
 
