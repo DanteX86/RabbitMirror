@@ -8,7 +8,7 @@ and database initialization.
 import atexit
 import logging
 from contextlib import contextmanager
-from typing import Generator, Optional
+from typing import Any, Dict, Generator, Optional
 
 from sqlalchemy import create_engine, event, text
 from sqlalchemy.engine import Engine
@@ -30,7 +30,7 @@ _engine: Optional[Engine] = None
 def create_database_engine(config: DatabaseConfig) -> Engine:
     """Create and configure database engine."""
 
-    engine_kwargs = {
+    engine_kwargs: Dict[str, Any] = {
         "echo": config.echo,
     }
 
@@ -38,13 +38,17 @@ def create_database_engine(config: DatabaseConfig) -> Engine:
     if config.is_sqlite():
         engine_kwargs.update(
             {
-                "poolclass": StaticPool,
                 "connect_args": {
                     "check_same_thread": False,
                     "timeout": config.pool_timeout,
                 },
             }
         )
+        # An in-memory database exists only inside its one connection, so that
+        # connection must be shared. Database files must not share one: threads
+        # using it at the same time get each other's results or crash Python.
+        if config.is_sqlite_memory():
+            engine_kwargs["poolclass"] = StaticPool
 
         # Enable foreign key constraints for SQLite
         @event.listens_for(Engine, "connect")
