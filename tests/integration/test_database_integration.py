@@ -198,8 +198,7 @@ class TestDatabaseIntegration:
             assert session.get(YouTubeAnalysis, unrelated_id) is not None
 
     def test_concurrent_database_reads(self, initialized_db, sample_analysis_data):
-        # SQLite uses StaticPool (one shared DBAPI connection). Exercise
-        # independent read sessions across threads, not simultaneous writes.
+        # Exercise independent read sessions across threads, not writes.
         ids = [
             save_analysis(dict(sample_analysis_data, filename=f"concurrent_{i}.html"))
             for i in range(5)
@@ -207,13 +206,41 @@ class TestDatabaseIntegration:
         barrier = Barrier(len(ids))
 
         def read_analysis(analysis_id):
-            with db_session() as session:
-                barrier.wait(timeout=10)
-                return session.get(YouTubeAnalysis, analysis_id).filename
+            barrier.wait(timeout=10)
+            names = set()
+            for _ in range(50):
+                with db_session() as session:
+                    names.add(session.get(YouTubeAnalysis, analysis_id).filename)
+            return names
 
         with ThreadPoolExecutor(max_workers=len(ids)) as executor:
             names = list(executor.map(read_analysis, ids))
-        assert names == [f"concurrent_{i}.html" for i in range(5)]
+        assert names == [{f"concurrent_{i}.html"} for i in range(5)]
+
+    def test_file_database_sessions_do_not_share_a_connection(self, initialized_db):
+        with db_session() as first, db_session() as second:
+            connections = [
+                session.connection().connection.dbapi_connection
+                for session in (first, second)
+            ]
+        assert connections[0] is not connections[1]
+
+    @pytest.mark.parametrize(
+        "url",
+        [
+            "sqlite://",
+            "sqlite:///:memory:",
+            "sqlite:///file:shared?mode=memory&uri=true",
+        ],
+    )
+    def test_memory_database_is_shared_between_sessions(
+        self, url, sample_analysis_data
+    ):
+        init_database(DatabaseConfig(database_url=url))
+        assert isinstance(get_engine().pool, StaticPool)
+        analysis_id = save_analysis(sample_analysis_data)
+        with db_session() as session:
+            assert session.get(YouTubeAnalysis, analysis_id) is not None
 
     def test_database_transaction_integrity(self, initialized_db, sample_analysis_data):
         # Both public context managers should commit and roll back real writes.
@@ -359,7 +386,7 @@ class TestDatabaseIntegration:
 
     def test_database_session_lifecycle(self, initialized_db):
         engine = get_engine()
-        assert isinstance(engine.pool, StaticPool)
+        assert not isinstance(engine.pool, StaticPool)
         with get_db_session() as first, get_db_session() as second:
             assert first is not second
             assert first.get_bind() is second.get_bind() is engine

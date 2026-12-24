@@ -14,7 +14,7 @@ RabbitMirror aims to provide transparency into how YouTube's algorithm shapes vi
 ## 🚀 Getting Started
 
 ### Prerequisites
-- Python 3.9 or higher
+- Python 3.11 or higher
 - Git for version control
 - Virtual environment tool (venv, conda, etc.)
 

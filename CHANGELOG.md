@@ -7,6 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed — 2026-12-24
+
+- **Breaking:** Drop support for Python 3.9 and 3.10, which have reached end of
+  life. The package now requires Python 3.11 or newer.
+- Test and declare support for Python 3.13, 3.14 and 3.15.
+
+### Fixed — 2026-12-24
+
+- Stop sharing one SQLite connection between threads when the database is a
+  file. Simultaneous reads could return wrong results or crash Python.
+
 ### Fixed — 2026-12-23
 
 - Read event times from the Takeout page layout, where the time is plain text at

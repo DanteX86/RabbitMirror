@@ -369,7 +369,7 @@ class YouTubeParser(BaseParser):
         precision = "second"
 
         # Parse ISO values first so numeric offsets and fractions survive. The
-        # explicit grammar gives Python 3.9+ the same accepted input formats.
+        # explicit grammar gives every supported Python the same accepted input formats.
         iso_pattern = (
             r"\d{4}-\d{2}-\d{2}(?:[T ]\d{2}:\d{2}"
             r"(?::\d{2}(?:\.\d{1,6})?)?(?:Z|[+-]\d{2}:?\d{2})?)?"

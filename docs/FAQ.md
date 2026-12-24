@@ -18,7 +18,7 @@ Yes, RabbitMirror is open source software released under the MIT License. You ca
 ## Installation & Setup
 
 ### What are the system requirements?
-- Python 3.8 or higher
+- Python 3.11 or higher
 - pip package manager
 - At least 1GB of free disk space
 - Internet connection for downloading dependencies

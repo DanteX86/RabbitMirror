@@ -10,6 +10,8 @@ from dataclasses import dataclass
 from typing import Dict
 from urllib.parse import urlparse
 
+from sqlalchemy.engine import make_url
+
 from ..exceptions import ConfigurationError
 
 
@@ -73,6 +75,13 @@ class DatabaseConfig:
     def is_sqlite(self) -> bool:
         """Check if using SQLite database."""
         return self.database_url.startswith("sqlite://")
+
+    def is_sqlite_memory(self) -> bool:
+        """Check if using an in-memory SQLite database."""
+        if not self.is_sqlite():
+            return False
+        database = make_url(self.database_url).database
+        return database in (None, "", ":memory:") or "mode=memory" in self.database_url
 
     def is_postgresql(self) -> bool:
         """Check if using PostgreSQL database."""

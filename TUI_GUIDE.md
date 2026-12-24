@@ -18,7 +18,7 @@ rabbitmirror tui --theme light
 
 ### System Requirements
 
-- **Python 3.9+**: Required for RabbitMirror
+- **Python 3.11+**: Required for RabbitMirror
 - **Terminal**: Any modern terminal (supports 256 colors)
 - **Dependencies**: `textual` and `rich` (auto-installed)
 

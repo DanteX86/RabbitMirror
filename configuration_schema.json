@@ -48,7 +48,7 @@
           "line_length": 88
         },
         "tool.mypy": {
-          "python_version": "3.9",
+          "python_version": "3.11",
           "strict_mode": true
         },
         "tool.pytest.ini_options": {
@@ -164,7 +164,7 @@
         ".github/workflows/ci.yml": {
           "triggers": ["push", "pull_request"],
           "jobs": ["test", "build"],
-          "python_versions": ["3.9", "3.10", "3.11", "3.12"]
+          "python_versions": ["3.11", "3.12", "3.13", "3.14", "3.15"]
         },
         ".github/workflows/test.yml": {
           "triggers": ["push", "pull_request", "workflow_dispatch"],

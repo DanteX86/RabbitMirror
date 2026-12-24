@@ -201,7 +201,7 @@ RabbitMirror/
 ## Technical Considerations
 
 ### Dependencies:
-- **Core**: Python 3.9+
+- **Core**: Python 3.11+
 - **TUI**: Textual, Rich
 - **CLI**: Click, Click-aliases
 - **Data**: Pandas, NumPy, SciPy
