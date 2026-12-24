@@ -182,8 +182,9 @@ uv pip compile pyproject.toml --extra docs --upgrade \
 ```
 
 Python 3.11 CI jobs use `requirements-lock.txt`. The Python 3.13 documentation
-job uses `requirements-docs-lock.txt`. Test jobs on other Python versions install
-the latest compatible releases. Dependabot reads the pinned files to raise security alerts and opens a grouped pull request for routine bumps each
+job uses `requirements-docs-lock.txt`. Test jobs on other Python versions
+install the latest compatible releases. Dependabot reads the pinned files to
+raise security alerts and opens a grouped pull request for routine bumps each
 week (see `.github/dependabot.yml`).
 
 ### Building Distribution
