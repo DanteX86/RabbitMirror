@@ -241,7 +241,7 @@ python run.py report generate-report data.json template.html report.html --forma
 ### Command Groups
 
 - **`process`**: Data processing commands (parse, batch-process)
-- **`analyze`**: Analysis commands (cluster, activity-counts, activity-change, simulate)
+- **`analyze`**: Analysis commands (cluster, activity-counts, activity-change, fading-interests, simulate)
 - **`report`**: Report generation commands (generate-report)
 - **`utils`**: Utility commands
 - **`config`**: Configuration commands

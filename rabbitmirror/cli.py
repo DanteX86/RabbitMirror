@@ -24,6 +24,7 @@ from .activity_counts import ActivityCounts
 from .cluster_engine import ClusterEngine
 from .config_manager import ConfigManager
 from .exceptions import RabbitMirrorError, create_error_context, format_error_message
+from .fading_interests import FadingInterests, render_text
 from .parser import HistoryParser
 from .parsers.base_parser import ParserResult
 from .profile_simulator import ProfileSimulator
@@ -443,6 +444,71 @@ def activity_change(
         raise SystemExit(1) from e
 
 
+@analyze_group.command(name="fading-interests")
+@click.argument("history_file", type=click.Path(exists=True))
+@click.option(
+    "--weeks",
+    type=click.IntRange(min=2),
+    default=4,
+    show_default=True,
+    help="Length in weeks of each compared period",
+)
+@click.option(
+    "--topics",
+    type=click.Path(exists=True, dir_okay=False),
+    help="JSON file mapping channel names to topics; default: one topic per channel",
+)
+@click.option("--records", is_flag=True, help="List the videos behind each finding")
+@click.option("--output", "-o", type=click.Path(), help="Save the full result as JSON")
+def fading_interests(
+    history_file: str,
+    weeks: int,
+    topics: Optional[str],
+    records: bool,
+    output: Optional[str],
+):
+    """Show what used to be regular viewing and has faded.
+
+    Separates regular viewing from short bursts. It cannot explain why viewing
+    changed.
+    """
+    try:
+        topic_map = None
+        if topics:
+            topic_map = json.loads(Path(topics).read_text(encoding="utf-8"))
+            if not isinstance(topic_map, dict) or not all(
+                isinstance(topic, str) and topic for topic in topic_map.values()
+            ):
+                raise click.ClickException(
+                    "The topic file must be a JSON object of channel names to topics"
+                )
+
+        result = HistoryParser(history_file, "youtube").parse()
+        _report_parser_warnings(result)
+        comparison = FadingInterests(weeks, topic_map).compare(
+            result.entries, result.total_entries - len(result.entries)
+        )
+        click.echo(render_text(comparison, show_records=records))
+
+        if output:
+            output_file = _export_analysis_result(
+                comparison, result, Path(output), "json", Path(history_file)
+            )
+            click.echo(f"✅ Exported comparison to {output_file}")
+
+    except click.ClickException:
+        raise
+    except RabbitMirrorError as e:
+        symbolic_logger.log_error("fading_interests_error", e.to_dict())
+        click.echo(f"❌ {format_error_message(e)}", err=True)
+        raise SystemExit(1) from e
+    except Exception as e:
+        context = create_error_context("fading_interests", file=history_file)
+        symbolic_logger.log_error("fading_interests_error", e, context)
+        click.echo(f"❌ Unexpected error comparing interests: {str(e)}", err=True)
+        raise SystemExit(1) from e
+
+
 @analyze_group.command(
     name="analyze-suppression",
     hidden=True,
@@ -455,7 +521,8 @@ def analyze_suppression(arguments: tuple):
         "analyze-suppression was removed: its score stayed at or near zero "
         "whatever the history contained, and a watch history cannot show "
         "suppression. Discard earlier scores. To compare recorded viewing between "
-        "two periods, use: rabbitmirror analyze activity-change"
+        "two periods, use: rabbitmirror analyze activity-change. To see which "
+        "regular viewing has faded, use: rabbitmirror analyze fading-interests"
     )
 
 
