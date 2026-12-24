@@ -4,7 +4,7 @@ from typing import TYPE_CHECKING, Any, Dict, List, Optional
 
 from .exceptions import DependencyError, ParsingError
 from .parsers import BaseParser, ParserConfig, ParserFactory, ParserResult
-from .parsers.youtube_parser import YouTubeParser
+from .parsers.youtube_parser import YouTubeParser, configured_timezone
 
 if TYPE_CHECKING:  # pragma: no cover - for type hints only
     from bs4 import BeautifulSoup  # noqa: F401
@@ -25,6 +25,10 @@ class HistoryParser:
         self.excluded_entries: List[Dict[str, Any]] = []
 
     def _get_parser(self) -> BaseParser:
+        try:
+            configured_timezone()
+        except ValueError as e:
+            raise ParsingError(str(e), file_path=self.file_path) from e
         config = ParserConfig(file_path=self.file_path)
         parser = ParserFactory.get_parser(self.platform, config)
         if not parser:

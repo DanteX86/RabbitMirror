@@ -270,6 +270,20 @@ class BaseParser(ABC):
                     f"{unresolved_count} entries have no resolved UTC offset; "
                     "timestamp values are local wall times, not verified instants."
                 )
+            if any(
+                entry.get("timestamp_timezone_status") == "unresolved_abbreviation"
+                for entry in processed_entries
+            ):
+                warnings.append(
+                    "Takeout can use winter time all year, which makes summer times an "
+                    "hour early. Set your time zone to correct this, for example "
+                    "--timezone America/New_York."
+                )
+            local_timezone = getattr(self, "local_timezone", None)
+            if local_timezone:
+                warnings.append(
+                    f"Times with a known offset were converted to {local_timezone}."
+                )
             if any(entry.get("timestamp_utc") for entry in processed_entries):
                 warnings.append(
                     "timestamp retains local wall time for compatibility; use "

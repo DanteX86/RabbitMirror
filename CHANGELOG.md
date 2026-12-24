@@ -18,6 +18,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Read video IDs only from video links. Post, Playables and channel links used to
   get an ID made from the first 11 characters of their address. YouTube parser
   version is now 1.0.3.
+- Correct summer times in Takeout files that use winter time all year. Set your
+  time zone with `--timezone` or `RABBITMIRROR_TIMEZONE`; without it, times are
+  unchanged and a warning explains the problem.
 
 ### Removed — 2026-12-23
 

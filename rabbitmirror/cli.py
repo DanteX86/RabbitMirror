@@ -2,6 +2,7 @@
 
 import hashlib
 import json
+import os
 import shutil
 from datetime import datetime
 from pathlib import Path
@@ -26,6 +27,7 @@ from .config_manager import ConfigManager
 from .exceptions import RabbitMirrorError, create_error_context, format_error_message
 from .parser import HistoryParser
 from .parsers.base_parser import ParserResult
+from .parsers.youtube_parser import TIMEZONE_VARIABLE, load_timezone
 from .profile_simulator import ProfileSimulator
 from .provenance import parser_export_payload as _parser_export_payload
 
@@ -71,12 +73,35 @@ class AliasedGroup(_AliasedBase):
 
 @click.group(cls=AliasedGroup, invoke_without_command=True)
 @click.version_option(version="1.0.0", prog_name="RabbitMirror")
+@click.option(
+    "--timezone",
+    envvar=TIMEZONE_VARIABLE,
+    help="Your time zone, such as America/New_York. Corrects summer times in "
+    "Takeout files that use winter time all year.",
+)
 @click.pass_context
-def cli(ctx):
+def cli(ctx, timezone):
     """RabbitMirror - Advanced YouTube Watch History Analysis Tool
 
     Analyze and understand your YouTube watch history patterns.
     """
+    if timezone:
+        try:
+            load_timezone(timezone)
+        except ValueError as e:
+            raise click.BadParameter(str(e), param_hint="--timezone") from e
+        # Every parser reads this, including those in the TUI.
+        previous = os.environ.get(TIMEZONE_VARIABLE)
+        os.environ[TIMEZONE_VARIABLE] = timezone
+
+        def restore() -> None:
+            if previous is None:
+                os.environ.pop(TIMEZONE_VARIABLE, None)
+            else:
+                os.environ[TIMEZONE_VARIABLE] = previous
+
+        ctx.call_on_close(restore)
+
     # If no subcommand is provided, show help and exit 0 (not an error)
     if ctx.invoked_subcommand is None:
         click.echo(ctx.get_help())
