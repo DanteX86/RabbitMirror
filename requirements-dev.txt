@@ -31,11 +31,7 @@ bandit>=1.7.0
 pip-audit>=2.7.0
 pre-commit>=3.0.0
 
-# Documentation
-sphinx>=5.0.0
-sphinx-rtd-theme>=1.2.0
-sphinx-autodoc-typehints>=1.19.0
-myst-parser>=1.0.0
+# Documentation tools are pinned separately in requirements-docs-lock.txt.
 
 # Build tools
 build>=0.10.0

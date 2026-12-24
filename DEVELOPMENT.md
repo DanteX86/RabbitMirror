@@ -167,8 +167,23 @@ uv pip compile requirements-dev.txt --upgrade --no-emit-package pip \
   -o requirements-lock.txt
 ```
 
-CI applies the pins only to its Python 3.11 jobs. Jobs on other Python versions
-install the latest compatible releases. Dependabot reads the pinned file to
+The documentation build has its own pins for Python 3.13 in
+`requirements-docs-lock.txt`, because the current Sphinx releases need it.
+
+```bash
+# Reproduce the documentation build on Python 3.13
+pip install -c requirements-docs-lock.txt -e '.[docs]'
+sphinx-build -b html docs/source docs/_build
+
+# Refresh the documentation pins
+uv pip compile pyproject.toml --extra docs --upgrade \
+  --python-version 3.13 --python-platform x86_64-manylinux_2_28 \
+  -o requirements-docs-lock.txt
+```
+
+Python 3.11 CI jobs use `requirements-lock.txt`. The Python 3.13 documentation
+job uses `requirements-docs-lock.txt`. Test jobs on other Python versions
+install the latest compatible releases. Dependabot reads the pinned files to
 raise security alerts and opens a grouped pull request for routine bumps each
 week (see `.github/dependabot.yml`).
 
