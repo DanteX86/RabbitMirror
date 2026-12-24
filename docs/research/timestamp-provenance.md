@@ -36,7 +36,7 @@ video's duration.
 | `timestamp_raw` | Text extracted from the source timestamp element; `null` if the element is absent. HTML text extraction may normalize whitespace. Preserve the source file for byte-level evidence. |
 | `timestamp_status` | `parsed`, `missing`, or `invalid`. Empty text and the explicit `Unknown` marker are missing. |
 | `timestamp_timezone` | The source suffix or offset when present, including unresolved abbreviations such as `PST` or `CST`. |
-| `timestamp_timezone_status` | `explicit_offset`, `unresolved_abbreviation`, or `unspecified`. |
+| `timestamp_timezone_status` | `explicit_offset`, `resolved_by_setting`, `unresolved_abbreviation`, or `unspecified`. |
 | `timestamp_utc` | UTC ISO instant only when the source supplies a numeric offset or UTC/GMT/Z; otherwise `null`. |
 | `timestamp_precision` | `date`, `minute`, `second`, or `subsecond` for parsed values. |
 
@@ -56,6 +56,15 @@ The counts remain reconciled: `total_entries` includes all source entries;
 timestamp exclusions and other parse failures. Warnings describe exclusions
 and unresolved offsets. With `skip_invalid_entries=False`, a missing or invalid
 event time raises a parsing error instead of being skipped.
+
+Since YouTube parser 1.0.3, users can set their own time zone with `--timezone`
+or `RABBITMIRROR_TIMEZONE`. That zone's abbreviations are then taken literally,
+`timestamp_utc` is filled in, and `timestamp` is the wall time in that zone.
+This was added after one real export proved to use UTC-5 all year. Whether every
+Takeout export does so is not known, so nothing is converted by default.
+
+Also since 1.0.3, exclusions include community posts and
+Playables, marked `not_a_video`. They never raise an error.
 
 The legacy `_parse_with_fallback()` method still returns a list; its excluded
 records are available on `HistoryParser.excluded_entries`. Direct private

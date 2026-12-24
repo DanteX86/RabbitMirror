@@ -1,13 +1,14 @@
 {% extends "base.html" %}
 {% block content %}
   {% if data.excluded_entries %}
-    <section aria-label="Timestamp exclusions">
-      <h2>Records excluded from time-based analysis</h2>
-      <p>{{ data.excluded_entries|length }} records have missing or invalid event times.
+    <section aria-label="Excluded records">
+      <h2>Records excluded from analysis</h2>
+      <p>{{ data.excluded_entries|length }} records have missing or invalid event times,
+        or are posts or Playables rather than video views.
         Their original values are retained below; processing time was not substituted.</p>
       <ul>
         {% for entry in data.excluded_entries %}
-          <li>{{ entry.title }}: {{ entry.timestamp_status }} — {{ entry.timestamp_raw }}</li>
+          <li>{{ entry.title }}: {{ entry.exclusion_reason | default(entry.timestamp_status) | replace('_', ' ') }} — {{ entry.timestamp_raw }}</li>
         {% endfor %}
       </ul>
     </section>
@@ -19,7 +20,7 @@
     <ul>
       <li>Source records: {{ data.provenance.metadata.total_entries }}</li>
       <li>Entries analyzed: {{ data.total_videos }}</li>
-      <li>Excluded event times: {{ data.provenance.metadata.excluded_entries_count }}</li>
+      <li>Excluded records: {{ data.provenance.metadata.excluded_entries_count }}</li>
       <li>Date range: {{ data.date_range.start }} → {{ data.date_range.end }}</li>
     </ul>
   </section>

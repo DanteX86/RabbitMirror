@@ -2,6 +2,7 @@
 
 import hashlib
 import json
+import os
 import shutil
 from datetime import datetime
 from pathlib import Path
@@ -26,6 +27,7 @@ from .config_manager import ConfigManager
 from .exceptions import RabbitMirrorError, create_error_context, format_error_message
 from .parser import HistoryParser
 from .parsers.base_parser import ParserResult
+from .parsers.youtube_parser import TIMEZONE_VARIABLE, load_timezone
 from .profile_simulator import ProfileSimulator
 from .provenance import parser_export_payload as _parser_export_payload
 
@@ -71,12 +73,35 @@ class AliasedGroup(_AliasedBase):
 
 @click.group(cls=AliasedGroup, invoke_without_command=True)
 @click.version_option(version="1.0.0", prog_name="RabbitMirror")
+@click.option(
+    "--timezone",
+    envvar=TIMEZONE_VARIABLE,
+    help="Your time zone, such as America/New_York. Corrects summer times in "
+    "Takeout files that use winter time all year.",
+)
 @click.pass_context
-def cli(ctx):
+def cli(ctx, timezone):
     """RabbitMirror - Advanced YouTube Watch History Analysis Tool
 
     Analyze and understand your YouTube watch history patterns.
     """
+    if timezone:
+        try:
+            load_timezone(timezone)
+        except ValueError as e:
+            raise click.BadParameter(str(e), param_hint="--timezone") from e
+        # Every parser reads this, including those in the TUI.
+        previous = os.environ.get(TIMEZONE_VARIABLE)
+        os.environ[TIMEZONE_VARIABLE] = timezone
+
+        def restore() -> None:
+            if previous is None:
+                os.environ.pop(TIMEZONE_VARIABLE, None)
+            else:
+                os.environ[TIMEZONE_VARIABLE] = previous
+
+        ctx.call_on_close(restore)
+
     # If no subcommand is provided, show help and exit 0 (not an error)
     if ctx.invoked_subcommand is None:
         click.echo(ctx.get_help())
@@ -163,18 +188,22 @@ def tui_command(theme: str):
 
 
 def _report_parser_warnings(result: ParserResult) -> None:
-    excluded_count = len(getattr(result, "excluded_entries", []))
-    if excluded_count:
+    # Records that are not video views have their own parser warning below.
+    undated_count = sum(
+        entry.get("exclusion_reason") != "not_a_video"
+        for entry in getattr(result, "excluded_entries", [])
+    )
+    if undated_count:
         click.echo(
-            f"Warning: {excluded_count} entries excluded from analysis because their "
+            f"Warning: {undated_count} entries excluded from analysis because their "
             f"event times could not be established; {len(result.entries)} dated "
             "entries remain. Original evidence remains in the input file. "
             "Parsing exports preserve excluded records and their provenance.",
             err=True,
         )
     for warning in getattr(result, "warnings", None) or []:
-        # The exclusion warning above also explains where source evidence remains.
-        if not (excluded_count and warning.startswith("Excluded ")):
+        # The warning above already covers entries without a usable event time.
+        if not (undated_count and "invalid event timestamps" in warning):
             click.echo(f"Warning: {warning}", err=True)
 
 

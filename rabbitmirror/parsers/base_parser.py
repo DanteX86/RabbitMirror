@@ -66,8 +66,9 @@ class ParserResult:
     date_range: Optional[Dict[str, str]] = None
     categories: Optional[List[str]] = None
     warnings: Optional[List[str]] = None
-    # Parsed records without a usable event time stay available for audit, but
-    # do not enter analyses that require timestamps. Counts include exclusions.
+    # Parsed records without a usable event time, and records that are not video
+    # views, stay available for audit but do not enter analyses. Counts include
+    # exclusions.
     excluded_entries: List[Dict[str, Any]] = field(default_factory=list)
 
     source_sha256: Optional[str] = None
@@ -194,7 +195,11 @@ class BaseParser(ABC):
             for i, raw_entry in enumerate(entries):
                 try:
                     parsed_entry = self._parse_entry(raw_entry)
-                    if parsed_entry:
+                    if parsed_entry and parsed_entry.get("exclusion_reason"):
+                        # A readable record that is not a viewing event
+                        excluded_entries.append(parsed_entry)
+                        failed_count += 1
+                    elif parsed_entry:
                         timestamp_status = parsed_entry.get("timestamp_status")
                         if timestamp_status in {"missing", "invalid"}:
                             parsed_entry["exclusion_reason"] = (
@@ -241,9 +246,18 @@ class BaseParser(ABC):
             processing_time = (datetime.now() - start_time).total_seconds()
 
             warnings = []
-            if excluded_entries:
+            non_video_count = sum(
+                entry["exclusion_reason"] == "not_a_video" for entry in excluded_entries
+            )
+            undated_count = len(excluded_entries) - non_video_count
+            if non_video_count:
                 warnings.append(
-                    f"Excluded {len(excluded_entries)} entries with missing or invalid "
+                    f"Excluded {non_video_count} posts or Playables, which are not "
+                    "video views; original records are in excluded_entries."
+                )
+            if undated_count:
+                warnings.append(
+                    f"Excluded {undated_count} entries with missing or invalid "
                     "event timestamps; original records are in excluded_entries."
                 )
             unresolved_count = sum(
@@ -255,6 +269,20 @@ class BaseParser(ABC):
                 warnings.append(
                     f"{unresolved_count} entries have no resolved UTC offset; "
                     "timestamp values are local wall times, not verified instants."
+                )
+            if any(
+                entry.get("timestamp_timezone_status") == "unresolved_abbreviation"
+                for entry in processed_entries
+            ):
+                warnings.append(
+                    "Takeout can use winter time all year, which makes summer times an "
+                    "hour early. Set your time zone to correct this, for example "
+                    "--timezone America/New_York."
+                )
+            local_timezone = getattr(self, "local_timezone", None)
+            if local_timezone:
+                warnings.append(
+                    f"Times with a known offset were converted to {local_timezone}."
                 )
             if any(entry.get("timestamp_utc") for entry in processed_entries):
                 warnings.append(

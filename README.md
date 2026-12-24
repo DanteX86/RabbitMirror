@@ -168,6 +168,8 @@ rabbitmirror analyze simulate your-watch-history.html --duration 30 --output sim
 Parsing JSON/YAML outputs retain `entries`, `excluded_entries`, and `metadata`.
 Missing or invalid event times are excluded from timestamp-dependent analysis,
 while their original text and exclusion reasons remain available for review.
+Community posts and Playables are excluded as `not_a_video`, because Takeout
+lists them with the videos.
 CSV/Excel parsing exports and direct analysis files have a neighboring
 `.provenance.json` file containing the complete parsing evidence. Keep that
 companion file with the analysis result. The TUI report and web analysis page
@@ -175,9 +177,21 @@ also provide provenance exports.
 
 `timestamp` remains a local wall-time value for compatibility. Explicit numeric
 offsets and UTC/GMT/Z also produce `timestamp_utc`; abbreviations such as PST/CST
-remain unresolved. Date-only values are marked as date precision. These fields
+remain unresolved unless you set your time zone. Date-only values are marked as date precision. These fields
 do not establish that existing analysis engines handle timezone changes or
 daylight-saving boundaries correctly.
+
+Some Takeout files use winter time all year: every record says `EST`, and summer
+times are an hour early. Set your time zone to correct them:
+
+```bash
+rabbitmirror --timezone America/New_York process parse watch-history.html
+```
+
+`RABBITMIRROR_TIMEZONE` does the same, and also works for the web interface.
+Labels are then taken literally (`EST` is always UTC-5) and converted to local
+time. `timestamp_raw` keeps the original text. Records from a stay in another
+time zone are still shown in the zone you set.
 
 The [timestamp research note](docs/research/timestamp-provenance.md) includes
 the synthetic before/after evidence and reproduction commands. No personal
