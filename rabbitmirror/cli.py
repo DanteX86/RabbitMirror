@@ -163,18 +163,22 @@ def tui_command(theme: str):
 
 
 def _report_parser_warnings(result: ParserResult) -> None:
-    excluded_count = len(getattr(result, "excluded_entries", []))
-    if excluded_count:
+    # Records that are not video views have their own parser warning below.
+    undated_count = sum(
+        entry.get("exclusion_reason") != "not_a_video"
+        for entry in getattr(result, "excluded_entries", [])
+    )
+    if undated_count:
         click.echo(
-            f"Warning: {excluded_count} entries excluded from analysis because their "
+            f"Warning: {undated_count} entries excluded from analysis because their "
             f"event times could not be established; {len(result.entries)} dated "
             "entries remain. Original evidence remains in the input file. "
             "Parsing exports preserve excluded records and their provenance.",
             err=True,
         )
     for warning in getattr(result, "warnings", None) or []:
-        # The exclusion warning above also explains where source evidence remains.
-        if not (excluded_count and warning.startswith("Excluded ")):
+        # The warning above already covers entries without a usable event time.
+        if not (undated_count and "invalid event timestamps" in warning):
             click.echo(f"Warning: {warning}", err=True)
 
 

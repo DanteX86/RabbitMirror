@@ -22,11 +22,19 @@ class YouTubeParser(BaseParser):
 
     PLATFORM_NAME = "youtube"
     SUPPORTED_FORMATS = [".html", ".htm"]
-    VERSION = "1.0.2"
+    VERSION = "1.0.3"
 
     # Each Takeout record has a body cell plus these two side cells, which hold
     # product and location details rather than viewing records.
     SIDE_CELL_CLASSES = {"mdl-typography--text-right", "mdl-typography--caption"}
+
+    # Takeout lists viewed community posts and Playables (games) with the videos.
+    NON_VIDEO_URL = re.compile(
+        r"youtube\.com/(?:post/|playables(?:[/?#]|$)|[^?#]+/community(?:[/?#]|$))"
+    )
+    VIDEO_ID = re.compile(
+        r"(?:[?&]v=|youtu\.be/|/(?:watch|shorts|embed|live|v)/)([a-zA-Z0-9_-]{11})"
+    )
 
     def validate_format(self, file_path: Union[str, Path]) -> bool:
         """
@@ -109,6 +117,11 @@ class YouTubeParser(BaseParser):
             if not cls.SIDE_CELL_CLASSES.intersection(cell.get("class") or [])
         ]
 
+    @classmethod
+    def is_video_url(cls, url: str) -> bool:
+        """Return False only for links known not to be videos."""
+        return not cls.NON_VIDEO_URL.search(url)
+
     @staticmethod
     def timestamp_text(entry: Any, title_link: Any) -> Optional[str]:
         """Return the text that should hold a record's event time.
@@ -171,6 +184,9 @@ class YouTubeParser(BaseParser):
                 **timestamp_fields,
             }
 
+            if not self.is_video_url(url):
+                entry["exclusion_reason"] = "not_a_video"
+
             # Add optional fields
             if channel_name:
                 entry["channel"] = channel_name
@@ -197,19 +213,8 @@ class YouTubeParser(BaseParser):
         if not url:
             return None
 
-        # Common YouTube URL patterns
-        patterns = [
-            r"(?:v=|/)([a-zA-Z0-9_-]{11})",  # Standard format
-            r"youtu\.be/([a-zA-Z0-9_-]{11})",  # Short format
-            r"embed/([a-zA-Z0-9_-]{11})",  # Embed format
-        ]
-
-        for pattern in patterns:
-            match = re.search(pattern, url)
-            if match:
-                return match.group(1)
-
-        return None
+        match = self.VIDEO_ID.search(url)
+        return match.group(1) if match else None
 
     def _extract_channel_name(self, entry_element: Any) -> Optional[str]:
         """

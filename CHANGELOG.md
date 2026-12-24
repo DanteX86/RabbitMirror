@@ -13,6 +13,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   the end of each record. The parser looked only for a nested caption element, so
   records in that layout were excluded as `missing_timestamp`. Their two side
   cells are no longer counted as records. YouTube parser version is now 1.0.2.
+- Stop counting community posts and Playables as video views. They are kept in
+  `excluded_entries` with the reason `not_a_video`.
+- Read video IDs only from video links. Post, Playables and channel links used to
+  get an ID made from the first 11 characters of their address. YouTube parser
+  version is now 1.0.3.
 
 ### Removed — 2026-12-23
 

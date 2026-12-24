@@ -63,7 +63,7 @@ def test_analysis_page_exposes_counts_notes_and_provenance_download(
     text = soup.get_text(" ", strip=True)
     assert "Source records: 11" in text
     assert "Entries analyzed: 7" in text
-    assert "Excluded event times: 4" in text
+    assert "Excluded records: 4" in text
     assert "unresolved UTC offset" in text or "no resolved UTC offset" in text
     assert "not a timestamp" in text
     links = {link.get("href") for link in soup.find_all("a")}
@@ -123,7 +123,7 @@ def test_all_excluded_upload_remains_reviewable_and_downloadable(web_client):
     assert page.status_code == 200
     assert b"Source records: 2" in page.data
     assert b"Entries analyzed: 0" in page.data
-    assert b"Excluded event times: 2" in page.data
+    assert b"Excluded records: 2" in page.data
 
     response = web_client.get("/export/undated.html/json")
     assert response.status_code == 200

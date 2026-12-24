@@ -57,6 +57,9 @@ timestamp exclusions and other parse failures. Warnings describe exclusions
 and unresolved offsets. With `skip_invalid_entries=False`, a missing or invalid
 event time raises a parsing error instead of being skipped.
 
+Since YouTube parser 1.0.3, exclusions also include community posts and
+Playables, marked `not_a_video`. They never raise an error.
+
 The legacy `_parse_with_fallback()` method still returns a list; its excluded
 records are available on `HistoryParser.excluded_entries`. Direct private
 conversion helpers return `None` for a missing timestamp and raise

@@ -76,6 +76,10 @@ class HistoryParser:
             try:
                 parsed_entry = self._parse_entry(entry)
                 if parsed_entry:
+                    if parsed_entry.get("exclusion_reason"):
+                        self.excluded_entries.append(parsed_entry)
+                        failed_entries += 1
+                        continue
                     if parsed_entry.get("timestamp_status") in {"missing", "invalid"}:
                         parsed_entry["exclusion_reason"] = (
                             f"{parsed_entry['timestamp_status']}_timestamp"
@@ -122,11 +126,10 @@ class HistoryParser:
                 ParserConfig(file_path=self.file_path)
             )._timestamp_fields(timestamp_raw)
 
-            return {
-                "title": title,
-                "url": url,
-                **timestamp_fields,
-            }
+            parsed = {"title": title, "url": url, **timestamp_fields}
+            if not YouTubeParser.is_video_url(url):
+                parsed["exclusion_reason"] = "not_a_video"
+            return parsed
         except (AttributeError, ValueError, TypeError) as e:
             # Log but don't fail - return None to skip this entry
             logging.getLogger().warning("Failed to parse entry: %s", e)

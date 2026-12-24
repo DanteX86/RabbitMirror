@@ -168,6 +168,8 @@ rabbitmirror analyze simulate your-watch-history.html --duration 30 --output sim
 Parsing JSON/YAML outputs retain `entries`, `excluded_entries`, and `metadata`.
 Missing or invalid event times are excluded from timestamp-dependent analysis,
 while their original text and exclusion reasons remain available for review.
+Community posts and Playables are excluded as `not_a_video`, because Takeout
+lists them with the videos.
 CSV/Excel parsing exports and direct analysis files have a neighboring
 `.provenance.json` file containing the complete parsing evidence. Keep that
 companion file with the analysis result. The TUI report and web analysis page
