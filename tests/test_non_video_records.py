@@ -68,8 +68,8 @@ def test_command_line_gives_the_right_reason(history, tmp_path):
     result = CliRunner().invoke(cli, ["process", "parse", path, "--output", output])
 
     assert result.exit_code == 0, result.output
-    assert "Excluded 1 posts or Playables" in result.stderr
-    assert "event times could not be established" not in result.stderr
+    assert "Excluded 1 posts or Playables" in result.output
+    assert "event times could not be established" not in result.output
 
 
 @pytest.mark.parametrize(

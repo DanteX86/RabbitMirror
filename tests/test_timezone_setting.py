@@ -116,8 +116,8 @@ def test_command_line_option_applies_only_to_that_run(history, tmp_path):
     (entry,) = json.loads(output.read_text(encoding="utf-8"))["entries"]
     assert entry["timestamp"] == "2025-07-02T00:30:00"
     assert entry["timestamp_timezone_status"] == "resolved_by_setting"
-    assert "converted to America/New_York" in result.stderr
-    assert "hour early" not in result.stderr
+    assert "converted to America/New_York" in result.output
+    assert "hour early" not in result.output
     assert TIMEZONE_VARIABLE not in os.environ
 
 
@@ -126,7 +126,7 @@ def test_unknown_zone_is_refused(history, monkeypatch):
         cli, ["--timezone", "Mars", "process", "parse", history]
     )
     assert result.exit_code == 2
-    assert "Unknown time zone 'Mars'" in result.stderr
+    assert "Unknown time zone 'Mars'" in result.output
 
     monkeypatch.setenv(TIMEZONE_VARIABLE, "Mars")
     with pytest.raises(ParsingError, match="Unknown time zone 'Mars'"):
