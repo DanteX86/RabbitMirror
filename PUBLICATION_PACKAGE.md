@@ -141,13 +141,13 @@ python_requires = ">=3.9"
 - Test: https://test.pypi.org/project/rabbitmirror/
 
 ### **GitHub Repository**
-- Main: https://github.com/romulusaugustus/RabbitMirror
-- Releases: https://github.com/romulusaugustus/RabbitMirror/releases
-- Issues: https://github.com/romulusaugustus/RabbitMirror/issues
+- Main: https://github.com/DanteX86/RabbitMirror
+- Releases: https://github.com/DanteX86/RabbitMirror/releases
+- Issues: https://github.com/DanteX86/RabbitMirror/issues
 
 ### **Documentation**
 - User Guide: README.md
-- API Reference: https://romulusaugustus.github.io/RabbitMirror/
+- Documentation source: https://github.com/DanteX86/RabbitMirror/tree/main/docs
 - Contributing: CONTRIBUTING.md
 - Changelog: CHANGELOG.md
 
