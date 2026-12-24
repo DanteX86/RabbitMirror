@@ -121,49 +121,17 @@ clusters = engine.cluster_videos(parsed_data['entries'])
 stats = engine.get_cluster_statistics(clusters)
 ```
 
-### `rabbitmirror.adversarial_profiler`
+### `rabbitmirror.activity_counts`
 
-Detects potential algorithmic manipulation and adversarial patterns.
+Counts repeats, rapid starts, sessions and viewing times. The counts are not evidence of manipulation.
 
-#### AdversarialProfiler
+#### ActivityCounts
 
 ```python
-class AdversarialProfiler:
-    """
-    Advanced pattern detection for algorithmic manipulation analysis.
+class ActivityCounts:
+    def __init__(self, rapid_minutes: float = 5, session_gap_minutes: float = 30): ...
 
-    Args:
-        sensitivity (float): Detection sensitivity (0.0-1.0)
-        min_confidence (float): Minimum confidence threshold
-        pattern_types (List[str]): Types of patterns to detect
-    """
-
-    def __init__(self, sensitivity=0.7, min_confidence=0.6, pattern_types=None):
-        pass
-
-    def detect_patterns(self, data: List[Dict]) -> Dict[str, Any]:
-        """
-        Detect adversarial patterns in viewing history.
-
-        Args:
-            data (List[Dict]): Video viewing history data
-
-        Returns:
-            Dict[str, Any]: Detected patterns with confidence scores
-        """
-        pass
-
-    def analyze_echo_chambers(self, data: List[Dict]) -> Dict[str, Any]:
-        """
-        Analyze potential echo chamber formation.
-
-        Args:
-            data (List[Dict]): Video viewing history data
-
-        Returns:
-            Dict[str, Any]: Echo chamber analysis results
-        """
-        pass
+    def count(self, entries: List[Dict[str, Any]]) -> Dict[str, Any]: ...
 ```
 
 ### `rabbitmirror.activity_change`
@@ -430,15 +398,16 @@ def detect_outliers(data: np.ndarray, method: str = 'isolation_forest') -> List[
 
 ```python
 from rabbitmirror import (
-    HistoryParser, ClusterEngine, AdversarialProfiler,
+    HistoryParser, ClusterEngine,
     TrendAnalyzer, ExportFormatter
 )
 from rabbitmirror.activity_change import ActivityChange
+from rabbitmirror.activity_counts import ActivityCounts
 
 # Initialize components
 parser = HistoryParser()
 cluster_engine = ClusterEngine()
-profiler = AdversarialProfiler()
+activity_counts = ActivityCounts()
 activity_change = ActivityChange()
 trend_analyzer = TrendAnalyzer()
 exporter = ExportFormatter()
@@ -448,7 +417,7 @@ data = parser.parse('watch-history.html')
 
 # Perform analysis
 clusters = cluster_engine.cluster_videos(data['entries'])
-patterns = profiler.detect_patterns(data['entries'])
+counts = activity_counts.count(data['entries'])
 change = activity_change.compare(data['entries'])
 trends = trend_analyzer.analyze_temporal_patterns(data['entries'])
 
@@ -456,7 +425,7 @@ trends = trend_analyzer.analyze_temporal_patterns(data['entries'])
 results = {
     'parsed_data': data,
     'clusters': clusters,
-    'patterns': patterns,
+    'activity_counts': counts,
     'activity_change': change,
     'trends': trends
 }

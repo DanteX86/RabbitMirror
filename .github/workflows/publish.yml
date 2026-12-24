@@ -205,8 +205,8 @@ jobs:
           # Parse your YouTube watch history
           rabbitmirror process parse watch-history.html --output data.json
 
-          # Analyze patterns
-          rabbitmirror analyze detect-patterns data.json --output patterns.json
+          # Count repeats, rapid starts and sessions
+          rabbitmirror analyze activity-counts watch-history.html --output activity-counts.json
 
           # Generate dashboard
           rabbitmirror report export-dashboard data.json --output dashboard/

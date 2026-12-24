@@ -20,7 +20,7 @@ else:
         from click import Group as _AliasedBase
 
 from .activity_change import ActivityChange
-from .adversarial_profiler import AdversarialProfiler
+from .activity_counts import ActivityCounts
 from .cluster_engine import ClusterEngine
 from .config_manager import ConfigManager
 from .exceptions import RabbitMirrorError, create_error_context, format_error_message
@@ -459,12 +459,23 @@ def analyze_suppression(arguments: tuple):
     )
 
 
-@analyze_group.command(name="detect-patterns")
+@analyze_group.command(name="activity-counts")
 @click.argument("history_file", type=click.Path(exists=True))
-@click.option("--threshold", type=float, default=0.7, help="Similarity threshold")
 @click.option(
-    "--output", "-o", type=click.Path(), help="Output file for adversarial patterns"
+    "--rapid-minutes",
+    type=click.FloatRange(min=0, min_open=True),
+    default=5,
+    show_default=True,
+    help="Count a view as rapid when it starts within this many minutes of the last",
 )
+@click.option(
+    "--session-gap",
+    type=click.FloatRange(min=0, min_open=True),
+    default=30,
+    show_default=True,
+    help="Start a new session after a gap longer than this many minutes",
+)
+@click.option("--output", "-o", type=click.Path(), help="Output file for the counts")
 @click.option(
     "--format",
     "-f",
@@ -472,51 +483,58 @@ def analyze_suppression(arguments: tuple):
     type=click.Choice(["json", "csv", "yaml", "excel"]),
     default="json",
 )
-@click.option(
-    "--pattern-types", "-pt", multiple=True, help="Specific pattern types to detect"
-)
-@click.option(
-    "--min-confidence",
-    "-mc",
-    type=float,
-    default=0.5,
-    help="Minimum confidence threshold",
-)
-def detect_patterns(
+def activity_counts(
     history_file: str,
-    threshold: float,
+    rapid_minutes: float,
+    session_gap: float,
     output: Optional[str],
     output_format: str,
-    pattern_types: tuple = (),
-    min_confidence: float = 0.5,
 ):
-    """Detect potential adversarial patterns."""
+    """Count repeats, rapid starts, sessions and viewing times.
+
+    These describe recorded viewing. They are not evidence of automation or
+    manipulation.
+    """
     try:
         parser = HistoryParser(history_file, "youtube")
         result = parser.parse()
         _report_parser_warnings(result)
-        entries = result.entries
 
-        profiler = AdversarialProfiler(similarity_threshold=threshold)
-        patterns = profiler.identify_adversarial_patterns(entries)
+        counts = ActivityCounts(rapid_minutes, session_gap).count(result.entries)
 
         if output:
             output_file = _export_analysis_result(
-                patterns, result, Path(output), output_format, Path(history_file)
+                counts, result, Path(output), output_format, Path(history_file)
             )
-            click.echo(f"✅ Exported pattern analysis to {output_file}")
+            click.echo(f"✅ Exported activity counts to {output_file}")
         else:
-            click.echo(patterns)
+            click.echo(counts)
 
     except RabbitMirrorError as e:
-        symbolic_logger.log_error("pattern_detection_error", e.to_dict())
+        symbolic_logger.log_error("activity_counts_error", e.to_dict())
         click.echo(f"❌ {format_error_message(e)}", err=True)
         raise SystemExit(1) from e
     except Exception as e:
-        context = create_error_context("detect_patterns", file=history_file)
-        symbolic_logger.log_error("pattern_detection_error", e, context)
-        click.echo(f"❌ Unexpected error detecting patterns: {str(e)}", err=True)
+        context = create_error_context("activity_counts", file=history_file)
+        symbolic_logger.log_error("activity_counts_error", e, context)
+        click.echo(f"❌ Unexpected error counting activity: {str(e)}", err=True)
         raise SystemExit(1) from e
+
+
+@analyze_group.command(
+    name="detect-patterns",
+    hidden=True,
+    context_settings={"ignore_unknown_options": True},
+)
+@click.argument("arguments", nargs=-1, type=click.UNPROCESSED)
+def detect_patterns(arguments: tuple):
+    """Explain that the pattern risk score was removed."""
+    raise click.ClickException(
+        "detect-patterns was removed: its risk score fell below zero for ordinary "
+        "histories and ranked people replaying music above histories containing "
+        "automated viewing. Discard earlier scores and confidence values. For plain "
+        "counts, use: rabbitmirror analyze activity-counts"
+    )
 
 
 @analyze_group.command(name="simulate")

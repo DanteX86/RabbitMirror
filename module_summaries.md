@@ -189,52 +189,14 @@ RabbitMirrorError
 
 ---
 
-### Adversarial Profiler (`rabbitmirror/adversarial_profiler.py`)
+### Activity Counts (`rabbitmirror/activity_counts.py`)
 
-**Purpose:** Advanced behavioral profiling and psychological pattern analysis
+**Purpose:** Count repeats, rapid starts, sessions and viewing times
 
 **Key Classes:**
-- `AdversarialProfiler`: Sophisticated behavioral analysis engine
+- `ActivityCounts`: Returns plain counts with no score or confidence value
 
-**Pattern Analysis Categories:**
-
-1. **Psychological Patterns**
-   - Content mood indicators (positive, negative, neutral)
-   - Cognitive style patterns (analytical, creative, practical)
-   - Emotional trigger detection (curiosity, urgency, controversy)
-
-2. **Motivational Patterns**
-   - Aspiration indicators
-   - Fear of missing out (FOMO) detection
-   - Reward-seeking behavior
-
-3. **Attention Patterns**
-   - Focused vs divided attention analysis
-   - Sustained attention measurement
-   - Context switching behavior
-
-4. **Social Dynamics**
-   - Collaboration vs competition preferences
-   - Support-seeking behavior
-   - Social influence patterns
-
-5. **Viewing Habits Analysis**
-   - Peak activity analysis
-   - Session pattern recognition
-   - Binge behavior detection
-   - Break pattern analysis
-
-**Advanced Features:**
-- Confidence scoring system with temporal decay
-- Multi-dimensional behavioral modeling
-- Statistical significance testing
-- Contextual pattern weighting
-
-**Thresholds and Configuration:**
-- 20+ configurable analysis parameters
-- Similarity threshold: 0.7 (cosine similarity)
-- Session gap threshold: 30 minutes
-- Chain detection threshold: 4+ videos
+**Limits:** Ordinary viewing habits can produce any of these counts. They are not evidence of automation or manipulation.
 
 ---
 
@@ -709,7 +671,7 @@ ParserFactory.register_parser("custom_platform", CustomParser)
    - `test_parser.py`: Parser functionality testing
    - `test_cluster_engine.py`: Clustering algorithm testing
    - `test_config_manager.py`: Configuration management testing
-   - `test_adversarial_profiler.py`: Behavioral analysis testing
+   - `test_activity_counts.py`: Activity count testing
    - `test_trend_analyzer.py`: Trend analysis testing
 
 2. **Integration Tests** (`tests/integration/`):
@@ -790,7 +752,7 @@ ParserFactory.register_parser("custom_platform", CustomParser)
 **Dependency Flow:**
 ```
 CLI Layer
-├── Analysis Engines (cluster, adversarial, trend, activity change)
+├── Analysis Engines (cluster, activity counts, trend, activity change)
 ├── Parser Framework (factory → platform parsers)
 ├── Utility Modules (export, validation, logging)
 └── Database Layer (models, session management)

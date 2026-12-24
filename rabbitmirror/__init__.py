@@ -3,9 +3,8 @@
 RabbitMirror - Advanced YouTube Watch History Analysis Tool
 
 A powerful Python-based command-line tool designed to analyze and understand
-YouTube watch history patterns. It provides deep insights into viewing behavior,
-detects potential algorithmic manipulation, and offers comprehensive analysis
-capabilities for researchers, content creators, and curious users.
+YouTube watch history. It parses exports, groups similar videos, and describes
+recorded viewing. It cannot show why a video was recommended.
 """
 
 __version__ = "1.0.0"

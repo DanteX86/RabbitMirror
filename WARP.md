@@ -19,7 +19,7 @@ Run
 - CLI help and groups: rabbitmirror --help; rabbitmirror process --help; rabbitmirror analyze --help; rabbitmirror report --help; rabbitmirror config --help; rabbitmirror utils --help
 - Parse a history file: rabbitmirror process parse watch-history.html --output parsed.json
 - Cluster analysis: rabbitmirror analyze cluster watch-history.html --output clusters.json
-- Detect patterns: rabbitmirror analyze detect-patterns watch-history.html --threshold 0.7 --output patterns.json
+- Count activity: rabbitmirror analyze activity-counts watch-history.html --output activity-counts.json
 - Activity change: rabbitmirror analyze activity-change watch-history.html --period 30 --output activity-change.json
 - Profile simulation: rabbitmirror analyze simulate watch-history.html --duration 30 --output simulated_profile.json
 - Generate report (CLI): rabbitmirror report generate-report data.json template.html report.html --format html --theme dark
@@ -62,7 +62,7 @@ Key modules and roles
 - Parser: rabbitmirror/parser.py — converts Google Takeout watch-history HTML to structured records
 - Analysis engines:
   - ClusterEngine (rabbitmirror/cluster_engine.py) — groups videos; DBSCAN/KMeans-style parameters (eps, min-samples)
-  - AdversarialProfiler (rabbitmirror/adversarial_profiler.py) — detects manipulation patterns
+  - ActivityCounts (rabbitmirror/activity_counts.py) — counts repeats, rapid starts and sessions
   - ActivityChange (rabbitmirror/activity_change.py) — recorded viewing in two adjacent periods
   - ProfileSimulator (rabbitmirror/profile_simulator.py) — synthetic viewing profiles
   - (Trend analysis is referenced in docs; verify module presence before use)
@@ -77,7 +77,7 @@ Key modules and roles
 
 Data flow
 - Input: watch-history HTML (Google Takeout) → Parser → normalized dataset
-- Processing: dataset → analysis engines (cluster, detect-patterns, activity-change, simulate, optional trend)
+- Processing: dataset → analysis engines (cluster, activity-counts, activity-change, simulate, optional trend)
 - Output: results and reports via export_formatter/report_generator (JSON/CSV/YAML/Excel/HTML)
 - Interfaces: CLI commands and TUI actions call the same underlying modules; web interface uses the same core from Flask views
 
@@ -127,7 +127,7 @@ Direct links to key files
 - TUI (if present): rabbitmirror/tui.py
 - Parser: rabbitmirror/parser.py
 - Cluster engine: rabbitmirror/cluster_engine.py
-- Adversarial profiler: rabbitmirror/adversarial_profiler.py
+- Activity counts: rabbitmirror/activity_counts.py
 - Activity change: rabbitmirror/activity_change.py
 - Profile simulator: rabbitmirror/profile_simulator.py
 - Report generator: rabbitmirror/report_generator.py

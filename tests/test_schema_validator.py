@@ -26,7 +26,7 @@ class TestSchemaValidator:
             "watch_history",
             "cluster_analysis",
             "activity_change",
-            "pattern_analysis",
+            "activity_counts",
             "simulation_results",
         ]
 
@@ -191,25 +191,22 @@ class TestSchemaValidator:
         ):
             assert validator.validate(result, "activity_change") is True
 
-    def test_pattern_analysis_schema(self):
-        """Test pattern analysis specific schema validation."""
+    def test_activity_counts_schema(self):
+        """Test activity counts specific schema validation."""
         validator = SchemaValidator()
 
-        valid_pattern_data = {
-            "patterns": {
-                "pattern_scores": [0.2, 0.7, 0.9],
-                "detected_patterns": [
-                    {
-                        "pattern_type": "repetitive_viewing",
-                        "confidence": 0.85,
-                        "description": "User shows repetitive viewing patterns",
-                    }
-                ],
-            }
+        valid_counts = {
+            "interpretation": "Counts only",
+            "records": 7,
+            "repeat_views": 1,
+            "back_to_back_repeats": 0,
+            "rapid_starts": 2,
+            "sessions": 1,
+            "records_by_hour": [0] * 24,
+            "records_by_weekday": [1] * 7,
         }
 
-        result = validator.validate(valid_pattern_data, "pattern_analysis")
-        assert result is True
+        assert validator.validate(valid_counts, "activity_counts") is True
 
     def test_simulation_results_schema(self):
         """Test simulation results specific schema validation."""
@@ -248,9 +245,8 @@ class TestSchemaValidator:
         multi_match_data = {
             "entries": [],
             "clusters": {"cluster_labels": []},
-            "patterns": {"pattern_scores": []},
         }
 
         detected = validator.auto_detect_schema(multi_match_data)
         # Should detect one of the matching schemas
-        assert detected in ["watch_history", "cluster_analysis", "pattern_analysis"]
+        assert detected in ["watch_history", "cluster_analysis"]

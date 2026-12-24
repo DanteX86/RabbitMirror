@@ -113,10 +113,11 @@ class DashboardGenerator:
                     self._generate_activity_change_dashboard(data, output_path)
                 )
 
-            if "patterns" in data:
-                # Pattern analysis dashboard
-                pattern_file = self._generate_pattern_dashboard(data, output_path)
-                generated_files["pattern_dashboard"] = pattern_file
+            if "activity_counts" in data:
+                # Views by hour dashboard
+                generated_files["activity_counts_dashboard"] = (
+                    self._generate_activity_counts_dashboard(data, output_path)
+                )
 
             # Generate main dashboard index if multiple components
             if len(generated_files) > 1:
@@ -502,27 +503,23 @@ class DashboardGenerator:
 
         return dashboard_file
 
-    def _generate_pattern_dashboard(
+    def _generate_activity_counts_dashboard(
         self, data: Dict[str, Any], output_path: Path
     ) -> Path:
-        """Generate dashboard for pattern analysis."""
-        patterns = data.get("patterns", {})
+        """Generate a chart of recorded views by hour of day."""
+        records_by_hour = data["activity_counts"]["records_by_hour"]
 
-        fig = go.Figure()
-
-        # Add pattern visualization
-        if "pattern_scores" in patterns:
-            scores = patterns["pattern_scores"]
-            fig.add_trace(
-                go.Scatter(y=scores, mode="lines+markers", name="Pattern Scores")
-            )
-
+        fig = go.Figure(
+            go.Bar(x=list(range(24)), y=records_by_hour, name="Recorded views")
+        )
         fig.update_layout(
-            title="Adversarial Pattern Analysis",
+            title="Recorded Views by Hour of Day",
+            xaxis_title="Hour",
+            yaxis_title="Recorded views",
             template="plotly_dark" if self.theme == "dark" else "plotly_white",
         )
 
-        dashboard_file = output_path / "pattern_dashboard.html"
+        dashboard_file = output_path / "activity_counts_dashboard.html"
         fig.write_html(str(dashboard_file))
 
         return dashboard_file

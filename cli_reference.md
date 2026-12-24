@@ -100,7 +100,7 @@ rabbitmirror process batch-process ./data/ -o ./output/ -f csv -r
 
 ### 2. Analyze Commands (`rabbitmirror analyze`)
 
-Commands for advanced data analysis and pattern detection.
+Commands for data analysis.
 
 #### `cluster` - Cluster Videos
 
@@ -168,39 +168,34 @@ rabbitmirror analyze activity-change watch-history.html --period 14 --output cha
 
 ---
 
-#### `detect-patterns` - Adversarial Pattern Detection
+#### `activity-counts` - Recorded Activity Counts
 
-Detect potential adversarial algorithmic patterns in recommendations.
+Count repeats, rapid starts, sessions and viewing times. The counts describe recorded viewing and are not evidence of automation or manipulation.
 
 **Syntax:**
 ```bash
-rabbitmirror analyze detect-patterns HISTORY_FILE [OPTIONS]
+rabbitmirror analyze activity-counts HISTORY_FILE [OPTIONS]
 ```
 
 **Arguments:**
-- `HISTORY_FILE` - Path to history file
+- `HISTORY_FILE` - Path to watch history HTML file
 
 **Options:**
-- `--threshold FLOAT` - Similarity threshold (default: 0.7)
-- `--output, -o PATH` - Output file for pattern analysis
+- `--rapid-minutes FLOAT` - Count a view as rapid when it starts within this many minutes of the last (default: 5)
+- `--session-gap FLOAT` - Start a new session after a gap longer than this many minutes (default: 30)
+- `--output, -o PATH` - Output file for the counts
 - `--format, -f {json,csv,yaml,excel}` - Output format (default: json)
-- `--pattern-types, -pt TEXT` - Specific pattern types to detect (multiple)
-- `--min-confidence, -mc FLOAT` - Minimum confidence threshold (default: 0.5)
 
 **Examples:**
 ```bash
-# Basic pattern detection
-rabbitmirror analyze detect-patterns data.html
-
-# High sensitivity detection
-rabbitmirror analyze detect-patterns data.html --threshold 0.8 --min-confidence 0.6
-
-# Specific pattern types
-rabbitmirror analyze detect-patterns data.html --pattern-types recommendation --pattern-types engagement
+rabbitmirror analyze activity-counts watch-history.html
+rabbitmirror analyze activity-counts watch-history.html --rapid-minutes 2 --output counts.json
 ```
 
-**Input:** Parsed history data
-**Output:** Pattern detection report
+**Input:** Watch history HTML
+**Output:** Repeat, rapid-start, session, hour and weekday counts
+
+`detect-patterns` was removed and now exits with an error that names this command.
 
 ---
 
@@ -488,7 +483,7 @@ rabbitmirror config get KEY [OPTIONS]
 **Examples:**
 ```bash
 rabbitmirror config get output_dir
-rabbitmirror config get default_threshold --global
+rabbitmirror config get default_format --global
 ```
 
 ---
@@ -712,7 +707,6 @@ rabbitmirror completion zsh >> ~/.zshrc
 |-----|------|---------|-------------|
 | `output_dir` | string | current directory | Default output directory |
 | `default_format` | string | json | Default output format |
-| `default_threshold` | float | 0.7 | Default analysis threshold (0.1-1.0) |
 
 ### Environment Variables
 
@@ -759,11 +753,11 @@ rabbitmirror completion zsh >> ~/.zshrc
 rabbitmirror process parse watch-history.html youtube -o parsed.json
 
 # 2. Run analysis
-rabbitmirror analyze detect-patterns parsed.json -o patterns.json
-rabbitmirror analyze cluster parsed.json -o clusters.json
+rabbitmirror analyze activity-counts watch-history.html -o activity-counts.json
+rabbitmirror analyze cluster watch-history.html -o clusters.json
 
 # 3. Generate report
-rabbitmirror report export-dashboard patterns.json --interactive
+rabbitmirror report export-dashboard parsed.json --interactive
 ```
 
 ### Batch Processing
@@ -772,8 +766,8 @@ rabbitmirror report export-dashboard patterns.json --interactive
 rabbitmirror process batch-process ./youtube-data/ -o ./results/ -f json -r
 
 # Analyze all results
-for file in ./results/*.json; do
-  rabbitmirror analyze detect-patterns "$file" -o "analysis_$(basename "$file")"
+for file in ./youtube-data/*.html; do
+  rabbitmirror analyze activity-counts "$file" -o "./results/counts_$(basename "$file" .html).json"
 done
 ```
 
@@ -782,7 +776,7 @@ done
 # Set up default preferences
 rabbitmirror config set output_dir ~/rabbitmirror-analysis
 rabbitmirror config set default_format json
-rabbitmirror config set default_threshold 0.8
+rabbitmirror config set default_format json
 
 # View current settings
 rabbitmirror config list --format json

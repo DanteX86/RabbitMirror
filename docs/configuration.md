@@ -139,12 +139,6 @@ rabbitmirror:
         title_similarity: 0.7
         temporal_proximity: 0.3
 
-    pattern_detection:
-      enabled: true
-      sensitivity: 0.7
-      min_confidence: 0.6
-      pattern_types: ["manipulation", "echo_chamber"]
-
     trend_analysis:
       enabled: true
       window_size: 7
@@ -212,15 +206,6 @@ rabbitmirror config set clustering_feature_weights '{"title": 0.7, "temporal": 0
 
 Controls various analysis modules and their behavior.
 
-#### Pattern Detection
-
-| Option | Type | Default | Description |
-|--------|------|---------|-------------|
-| `pattern_detection_enabled` | boolean | true | Enable pattern detection analysis |
-| `pattern_detection_sensitivity` | float | 0.7 | Detection sensitivity (0.0-1.0) |
-| `pattern_detection_min_confidence` | float | 0.6 | Minimum confidence threshold |
-| `pattern_detection_types` | array | ["all"] | Types of patterns to detect |
-
 #### Trend Analysis
 
 | Option | Type | Default | Description |
@@ -233,11 +218,6 @@ Controls various analysis modules and their behavior.
 #### Example Configuration
 
 ```bash
-# Pattern detection settings
-rabbitmirror config set pattern_detection_enabled true
-rabbitmirror config set pattern_detection_sensitivity 0.8
-rabbitmirror config set pattern_detection_min_confidence 0.7
-
 # Trend analysis settings
 rabbitmirror config set trend_window_size 14
 rabbitmirror config set trend_smoothing_factor 0.2

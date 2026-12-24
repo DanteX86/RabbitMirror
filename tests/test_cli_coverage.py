@@ -35,16 +35,16 @@ class TestCLICoverage:
         assert result.exit_code != 0
         assert "does not exist" in result.output
 
-    def test_detect_patterns_extra_options(self):
-        """Test detect patterns command with additional options."""
+    def test_activity_counts_extra_options(self):
+        """Test activity counts command with additional options."""
         result = self.runner.invoke(
-            analyze_group.commands["detect-patterns"],
+            analyze_group.commands["activity-counts"],
             [
                 "non_existent.json",
-                "--pattern-types",
-                "repetition",
-                "--min-confidence",
-                "0.9",
+                "--rapid-minutes",
+                "2",
+                "--session-gap",
+                "45",
             ],
         )
         assert result.exit_code != 0

@@ -20,7 +20,7 @@ RabbitMirror is maintained as an independent research project. Its source, tests
 
 Watch history records observed activity. It does not by itself establish why a recommendation appeared, whether content was intentionally suppressed, or how YouTube's internal recommendation system made a decision. Changes in the records can have several explanations, including viewing choices, available content, and incomplete exports.
 
-- **Pattern labels are exploratory.** Outputs from `AdversarialProfiler` are heuristic indicators for further investigation. A field named `confidence` is not a calibrated probability of manipulation.
+- **Activity counts are not evidence of manipulation.** The earlier `AdversarialProfiler` risk score was removed because it fell below zero for ordinary histories and ranked people replaying music above histories containing automated viewing; discard its scores and confidence values. The [activity counts](rabbitmirror/activity_counts.py) that replace it are plain counts with no score.
 - **Watch history cannot show suppression.** The earlier suppression score was removed because it stayed at or near zero whatever the history contained; discard any results from it. The [activity comparison](rabbitmirror/activity_change.py) that replaces it describes changes in recorded viewing, not their cause.
 - **Review timestamp provenance before temporal analysis.** The [YouTube parser](rabbitmirror/parsers/youtube_parser.py) preserves missing/invalid timestamps as excluded evidence rather than substituting the current time. Its established `timestamp` field is local wall time; `timestamp_utc` is populated only for resolved offsets. See the [reproducibility research note](docs/research/timestamp-provenance.md) before comparing times across zones.
 
@@ -30,7 +30,7 @@ Use findings to formulate and test research questions, with the source data, met
 
 - **🔍 Transparency**: Explore recorded viewing activity with inspectable methods
 - **🛡️ Local Analysis**: Work with your own exported history files
-- **📊 Comprehensive**: Multiple analysis types from basic clustering to advanced pattern detection
+- **📊 Comprehensive**: Multiple analysis types from clustering to activity counts and comparisons
 - **🚀 Easy to Use**: Simple CLI interface with powerful features
 - **🧪 Research Workflow**: Support exploratory analysis with explicit evidence limits
 - **📈 Actionable Insights**: Get clear, actionable information about your viewing patterns
@@ -38,7 +38,7 @@ Use findings to formulate and test research questions, with the source data, met
 ## ✨ Features
 
 ### 🔍 **Core Analysis Capabilities**
-- **Pattern Detection**: Flag repetition, unusual sequences, and other heuristic patterns for review
+- **Activity Counts**: Count repeats, rapid starts, sessions, and viewing times
 - **Content Clustering**: Group similar videos and discover viewing themes
 - **Activity Change**: Compare recorded viewing in two adjacent periods
 - **Profile Simulation**: Generate synthetic viewing profiles for testing
@@ -82,7 +82,7 @@ rabbitmirror tui --theme light
 #### 💻 Command Line Interface (CLI) - **For advanced users and automation**
 ```bash
 # Traditional CLI commands
-rabbitmirror analyze detect-patterns your-history.html --output results.json
+rabbitmirror analyze activity-counts your-history.html --output results.json
 ```
 
 📖 **See [TUI Guide](TUI_GUIDE.md) for detailed TUI documentation**
@@ -148,9 +148,9 @@ rabbitmirror process parse your-watch-history.html --output parsed_data.json
 rabbitmirror analyze cluster your-watch-history.html --output clusters.json --visualization
 ```
 
-#### Detect Adversarial Patterns
+#### Count Recorded Activity
 ```bash
-rabbitmirror analyze detect-patterns your-watch-history.html --threshold 0.7 --output patterns.json
+rabbitmirror analyze activity-counts your-watch-history.html --output activity-counts.json
 ```
 
 #### Compare Recorded Activity
@@ -241,7 +241,7 @@ python run.py report generate-report data.json template.html report.html --forma
 ### Command Groups
 
 - **`process`**: Data processing commands (parse, batch-process)
-- **`analyze`**: Analysis commands (cluster, detect-patterns, activity-change, simulate)
+- **`analyze`**: Analysis commands (cluster, activity-counts, activity-change, simulate)
 - **`report`**: Report generation commands (generate-report)
 - **`utils`**: Utility commands
 - **`config`**: Configuration commands
@@ -328,9 +328,9 @@ RabbitMirror supports multiple output formats:
 - `--eps`: DBSCAN epsilon parameter (default: 0.3)
 - `--min-samples`: Minimum samples for cluster formation (default: 5)
 
-#### Pattern Detection Parameters
-- `--threshold`: Similarity threshold for pattern detection (default: 0.7)
-- `--min-confidence`: Minimum confidence for pattern validity (default: 0.5)
+#### Activity Count Parameters
+- `--rapid-minutes`: Count a view as rapid when it starts within this many minutes of the last (default: 5)
+- `--session-gap`: Start a new session after a gap longer than this many minutes (default: 30)
 
 #### Activity Change Parameters
 - `--period`: Length in days of each compared period (default: 30)
@@ -392,7 +392,7 @@ RabbitMirror/
 │   ├── cli.py                   # Command-line interface
 │   ├── parser.py                # HTML parsing logic
 │   ├── cluster_engine.py        # Video clustering algorithms
-│   ├── adversarial_profiler.py  # Pattern detection engine
+│   ├── activity_counts.py       # Plain activity counts
 │   ├── activity_change.py       # Recorded activity comparison
 │   ├── profile_simulator.py     # Profile simulation
 │   ├── report_generator.py      # Report generation
@@ -412,14 +412,14 @@ RabbitMirror/
 
 ## 🔍 Analysis Types
 
-### 1. **Adversarial Pattern Detection**
-Applies heuristics to recorded activity, including:
-- Rapid viewing and repeated content
-- Similar-title loops
-- Unusual sessions and sequences
-- Changes in topic patterns
+### 1. **Activity Counts**
+Counts features of recorded viewing:
+- Repeat views, and repeats back to back
+- Views that start soon after the previous one
+- Sessions, and the largest session
+- Views by hour and by weekday
 
-These labels identify patterns to investigate; they do not establish an adversary, intent, or recommendation-system causation.
+Ordinary habits such as replaying music can produce any of these counts. They do not show automation, manipulation, or why a video was recommended.
 
 ### 2. **Content Clustering**
 Groups similar videos based on:
@@ -465,18 +465,16 @@ These examples are illustrative, not measured findings. Check the output of your
 }
 ```
 
-### Pattern Detection
+### Activity Counts
+Selected fields, with made-up numbers:
 ```json
 {
-  "patterns": [
-    {
-      "type": "topic_shift",
-      "confidence": 0.85,
-      "description": "Fewer political-content records in the compared watch-history segments",
-      "timeframe": "2023-11-01 to 2023-11-30",
-      "affected_categories": ["news", "politics"]
-    }
-  ]
+  "records": 120,
+  "unique_videos": 104,
+  "repeat_views": 16,
+  "back_to_back_repeats": 2,
+  "rapid_starts": 31,
+  "sessions": 22
 }
 ```
 
@@ -575,8 +573,8 @@ python run.py process parse watch-history.html --output parsed.json
 # 2. Analyze clusters
 python run.py analyze cluster watch-history.html --output clusters.json
 
-# 3. Detect patterns
-python run.py analyze detect-patterns watch-history.html --output patterns.json
+# 3. Count recorded activity
+python run.py analyze activity-counts watch-history.html --output activity-counts.json
 
 # 4. Compare recorded activity
 python run.py analyze activity-change watch-history.html --output activity-change.json
@@ -596,7 +594,7 @@ mkdir -p $OUTPUT_DIR
 
 python run.py process parse $HISTORY_FILE --output $OUTPUT_DIR/parsed.json
 python run.py analyze cluster $HISTORY_FILE --output $OUTPUT_DIR/clusters.json
-python run.py analyze detect-patterns $HISTORY_FILE --output $OUTPUT_DIR/patterns.json
+python run.py analyze activity-counts $HISTORY_FILE --output $OUTPUT_DIR/activity-counts.json
 python run.py analyze activity-change $HISTORY_FILE --output $OUTPUT_DIR/activity-change.json
 
 echo "Analysis complete! Results saved to $OUTPUT_DIR/"

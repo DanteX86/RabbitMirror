@@ -6,7 +6,7 @@ This document provides detailed technical documentation of all analysis algorith
 
 ## Table of Contents
 
-- [Pattern Detection Algorithms](#pattern-detection-algorithms)
+- [Activity Count Logic](#activity-count-logic)
 - [Content Clustering Methods](#content-clustering-methods)
 - [Activity Change Logic](#activity-change-logic)
 - [Profile Simulation Approaches](#profile-simulation-approaches)
@@ -16,168 +16,20 @@ This document provides detailed technical documentation of all analysis algorith
 
 ---
 
-## Pattern Detection Algorithms
+## Activity Count Logic
 
-### 1. Rapid Views Detection Algorithm
+**Module**: `activity_counts.py`
+**Class**: `ActivityCounts`
 
-**Module**: `adversarial_profiler.py`
-**Method**: `_detect_rapid_views()`
+Counts features of recorded viewing. Counts are not combined into a score.
 
-#### Algorithm Description
-Identifies unusually rapid viewing patterns that may indicate automated behavior or algorithmic manipulation.
+- **Same video**: `video_id` matches, or the exact title when a record has no `video_id`
+- **`repeat_views`**: records minus unique videos, excluding records with neither field
+- **`back_to_back_repeats`**: consecutive records of the same video
+- **`rapid_starts`**: gaps shorter than `rapid_minutes` (default: 5)
+- **`sessions`**: split where a gap is longer than `session_gap_minutes` (default: 30)
 
-#### Mathematical Foundation
-```
-interval = (current_timestamp - previous_timestamp) / 60  # Convert to minutes
-is_rapid = interval < rapid_view_threshold
-confidence = calculate_confidence(interval)
-```
-
-#### Parameters
-- **`rapid_view_threshold`**: Maximum interval in minutes (default: 5)
-- **Confidence calculation**: Based on interval deviation from normal viewing patterns
-
-#### Implementation Details
-1. Iterates through sorted watch history entries
-2. Calculates time intervals between consecutive videos
-3. Identifies intervals below the threshold
-4. Assigns confidence scores based on deviation severity
-
-#### Tuning Guidelines
-- **Lower threshold (1-3 minutes)**: More sensitive, may catch human rapid browsing
-- **Higher threshold (10-15 minutes)**: Less sensitive, focuses on extreme automation
-- **Recommended**: 5 minutes for balanced detection
-
----
-
-### 2. Content Loops Detection Algorithm
-
-**Module**: `adversarial_profiler.py`
-**Method**: `_detect_content_loops()`
-
-#### Algorithm Description
-Detects repeated viewing patterns of similar content using TF-IDF vectorization and cosine similarity analysis.
-
-#### Mathematical Foundation
-```
-TF-IDF Matrix: X = vectorizer.fit_transform(titles)
-Cosine Similarity: S = cosine_similarity(X)
-Loop Detection: For each video i, find videos j where S[i,j] > similarity_threshold
-Loop Formation: count(similar_videos) >= repetition_threshold
-```
-
-#### Parameters
-- **`similarity_threshold`**: Minimum cosine similarity (default: 0.7, range: 0.0-1.0)
-- **`repetition_threshold`**: Minimum similar videos for loop pattern (default: 3)
-
-#### Implementation Details
-1. **Text Preprocessing**: TF-IDF vectorization with English stop words removal
-2. **Similarity Calculation**: Pairwise cosine similarity matrix computation
-3. **Loop Identification**: Find videos with multiple high-similarity matches
-4. **Pattern Analysis**: Calculate temporal distribution of similar content
-
-#### Algorithmic Complexity
-- **Time**: O(n²) for similarity matrix calculation
-- **Space**: O(n²) for similarity storage + O(v) for vocabulary
-- **Optimization**: Can be reduced to O(n log n) with approximate methods
-
----
-
-### 3. Binge Pattern Detection Algorithm
-
-**Module**: `adversarial_profiler.py`
-**Method**: `_detect_binge_patterns()`
-
-#### Algorithm Description
-Identifies automated binge-watching patterns by analyzing viewing session regularity and interval consistency.
-
-#### Mathematical Foundation
-```
-Session Split: gap > session_gap_threshold → new session
-Interval Analysis: intervals = [t[i+1] - t[i] for each video in session]
-Regularity Score: 1.0 - (std(intervals) / mean(intervals))
-Suspicious Pattern: std(intervals) < 1.0 AND len(session) > 10
-```
-
-#### Parameters
-- **`session_gap`**: Gap threshold for session boundaries (default: 30 minutes)
-- **`minimum_session_length`**: Minimum videos per session for analysis (default: 10)
-- **`regularity_threshold`**: Maximum standard deviation for suspicious patterns (default: 1.0)
-
-#### Implementation Details
-1. **Session Splitting**: Group videos based on temporal gaps
-2. **Interval Calculation**: Compute inter-video intervals within sessions
-3. **Statistical Analysis**: Calculate mean, standard deviation of intervals
-4. **Pattern Classification**: Identify unnaturally regular patterns
-
----
-
-### 4. Anomalous Session Detection Algorithm
-
-**Module**: `adversarial_profiler.py`
-**Method**: `_detect_anomalous_sessions()`
-
-#### Algorithm Description
-Detects viewing sessions with anomalous patterns suggesting non-human behavior.
-
-#### Detection Criteria
-```python
-anomalous_session = (
-    session_metrics["std_interval"] < 1.0 AND        # Very regular intervals
-    session_metrics["video_count"] > 10 AND          # Long session
-    session_metrics["mean_interval"] < 5.0           # Very short intervals
-)
-```
-
-#### Statistical Measures
-- **Standard Deviation Threshold**: < 1.0 minute
-- **Video Count Threshold**: > 10 videos
-- **Mean Interval Threshold**: < 5.0 minutes
-
----
-
-### 5. Psychological Pattern Analysis
-
-**Module**: `adversarial_profiler.py`
-**Method**: `_analyze_psychological_patterns()`
-
-#### Algorithm Description
-Analyzes psychological patterns in content consumption to detect manipulation attempts.
-
-#### Pattern Categories
-
-##### Mood Indicators
-```python
-mood_patterns = {
-    "positive": ["uplifting", "happy", "funny", "inspiration"],
-    "negative": ["drama", "conflict", "controversy", "criticism"],
-    "neutral": ["educational", "informative", "documentary"]
-}
-```
-
-##### Cognitive Patterns
-```python
-cognitive_patterns = {
-    "analytical": ["analysis", "review", "explanation", "tutorial"],
-    "creative": ["art", "design", "music", "creation"],
-    "practical": ["how-to", "guide", "tips", "solution"]
-}
-```
-
-##### Emotional Triggers
-```python
-emotional_triggers = {
-    "curiosity": ["mystery", "secret", "revealed", "hidden"],
-    "urgency": ["breaking", "urgent", "latest", "now"],
-    "controversy": ["vs", "debate", "fight", "drama"]
-}
-```
-
-#### Analysis Process
-1. **Content Classification**: Categorize videos by psychological indicators
-2. **Transition Analysis**: Track mood and cognitive pattern transitions
-3. **Trigger Detection**: Identify emotional manipulation attempts
-4. **Polarization Scoring**: Measure content bias and polarization
+Ordinary habits such as replaying music, watching short videos or following a series can produce any of these counts. They do not show automation or manipulation.
 
 ---
 
@@ -385,16 +237,10 @@ clustering:
     temporal_proximity: 0.3    # Time weight
 ```
 
-#### Pattern Detection Parameters
+#### Activity Count Parameters
 ```yaml
-pattern_detection:
-  enabled: true                # Enable/disable detection
-  sensitivity: 0.7             # Detection sensitivity (0.0-1.0)
-  min_confidence: 0.6          # Minimum confidence threshold
-  rapid_view_threshold: 5      # Minutes for rapid viewing
-  similarity_threshold: 0.7    # Content similarity threshold
-  repetition_threshold: 3      # Loop formation threshold
-  session_gap: 30             # Session boundary (minutes)
+rapid_minutes: 5               # Gap below which a start is rapid
+session_gap_minutes: 30        # Gap above which a new session starts
 ```
 
 #### Activity Change Parameters
@@ -432,7 +278,7 @@ performance:
 - **TF-IDF Vectorization**: O(n × m) where n=documents, m=vocabulary
 - **DBSCAN Clustering**: O(n²) in worst case, O(n log n) with optimizations
 - **Similarity Matrix**: O(n²) space and time complexity
-- **Pattern Detection**: O(n) for most algorithms, O(n²) for similarity-based
+- **Activity Counts**: O(n log n), dominated by sorting
 
 #### Memory Usage Patterns
 - **Small datasets (<1,000 videos)**: < 100MB memory usage

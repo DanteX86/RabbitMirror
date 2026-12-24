@@ -4,7 +4,7 @@ from pathlib import Path
 base = Path("exports")
 parsed_path = base / "parsed.json"
 clusters_path = base / "clusters.json"
-patterns_path = base / "patterns.json"
+counts_path = base / "activity-counts.json"
 
 
 def load_json(p: Path):
@@ -14,12 +14,12 @@ def load_json(p: Path):
 
 parsed = load_json(parsed_path)
 clusters = load_json(clusters_path)
-patterns = load_json(patterns_path)
+activity_counts = load_json(counts_path)
 
 combined = {
     "entries": parsed.get("entries", parsed),
     "clusters": clusters,
-    "patterns": patterns,
+    "activity_counts": activity_counts,
     "metadata": {"source": "watch-history.html"},
 }
 

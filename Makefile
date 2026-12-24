@@ -192,8 +192,8 @@ demo-workflow: ## Run end-to-end demo (parse, analyze, patterns, report)
 	@$(_demo_python) -m rabbitmirror.cli process parse watch-history.html youtube -o exports/parsed.json -f json
 	@echo "\n==> Clustering entries"
 	@$(_demo_python) -m rabbitmirror.cli analyze cluster watch-history.html --eps 0.3 --min-samples 5 -o exports/clusters.json -f json
-	@echo "\n==> Detecting adversarial patterns"
-	@$(_demo_python) -m rabbitmirror.cli analyze detect-patterns watch-history.html --threshold 0.7 -o exports/patterns.json -f json
+	@echo "\n==> Counting activity"
+	@$(_demo_python) -m rabbitmirror.cli analyze activity-counts watch-history.html -o exports/activity-counts.json -f json
 	@echo "\n==> Combining outputs into a single data file"
 	@$(_demo_python) scripts/combine_demo.py
 	@echo "\n==> Preparing report template"

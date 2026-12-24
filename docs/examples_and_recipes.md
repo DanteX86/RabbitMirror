@@ -110,8 +110,8 @@ rabbitmirror process parse $HISTORY_FILE --output $OUTPUT_DIR/parsed.json
 # Analyze clusters
 rabbitmirror analyze cluster $OUTPUT_DIR/parsed.json --output $OUTPUT_DIR/clusters.json
 
-# Detect adversarial patterns
-rabbitmirror analyze detect-patterns $OUTPUT_DIR/parsed.json --output $OUTPUT_DIR/patterns.json
+# Count recorded activity
+rabbitmirror analyze activity-counts $HISTORY_FILE --output $OUTPUT_DIR/activity-counts.json
 
 # Generate report
 rabbitmirror report generate-report $OUTPUT_DIR/parsed.json --output-dir $OUTPUT_DIR/
@@ -171,7 +171,7 @@ rabbitmirror analyze cluster parsed_data.json
 3. **Process:**
    - Parse the data: `rabbitmirror process parse my_watch_history.html`
    - Perform clustering: `rabbitmirror analyze cluster parsed_data.json`
-   - Detect patterns: `rabbitmirror analyze detect-patterns parsed_data.json`
+   - Count activity: `rabbitmirror analyze activity-counts watch-history.html`
    - Generate detailed report: `rabbitmirror report generate-report parsed_data.json`
 4. **Result:**
    - Comprehensive insights into viewing patterns, content clustering, and potential recommendation biases.

@@ -48,16 +48,16 @@ def test_tui_parse_analysis_and_report(tmp_path, monkeypatch):
             assert table.get_row_at(2) == ["Excluded Entries", "1"]
 
             app.quick_analysis()
-            patterns = app.analysis_results["patterns"]["patterns"]
-            assert len(patterns["rapid_views"]) == 2
-            expected_count = sum(len(events) for events in patterns.values())
-            assert table.get_row_at(0) == ["Patterns Found", str(expected_count)]
-            assert table.get_row_at(1) == ["Clusters Found", "0"]
+            counts = app.analysis_results["activity_counts"]
+            assert counts["records"] == 3
+            assert counts["rapid_starts"] == 2
+            assert table.get_row_at(0) == ["Repeat Views", str(counts["repeat_views"])]
+            assert table.get_row_at(1) == ["Sessions", str(counts["sessions"])]
+            assert table.get_row_at(2) == ["Clusters Found", "0"]
 
-            app.query_one("#threshold-input", Input).value = "0.8"
-            app.detect_patterns()
+            app.count_activity()
             assert isinstance(app.screen, ResultsViewer)
-            assert app.screen.data["patterns"]["rapid_views"]
+            assert app.screen.data["records"] == 3
             app.pop_screen()
 
             app.generate_report()
