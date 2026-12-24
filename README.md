@@ -26,6 +26,12 @@ Watch history records observed activity. It does not by itself establish why a r
 
 Use findings to formulate and test research questions, with the source data, method, and limitations documented alongside the result.
 
+## Origin and independence
+
+RabbitMirror began as a proof of concept: an independent attempt to imagine how a platform might read a person's viewing history, built so that viewers can inspect and question that kind of reading. It is based on the author's own design and does not reproduce or describe any internal Google or YouTube tool.
+
+RabbitMirror is not affiliated with, sponsored by, or endorsed by Google or YouTube. Google and YouTube are trademarks of Google LLC and are named here only to identify the export files the project reads.
+
 ## 🎯 Why RabbitMirror?
 
 - **🔍 Transparency**: Explore recorded viewing activity with inspectable methods
