@@ -7,12 +7,12 @@ from unittest.mock import MagicMock, patch
 
 import pytest
 
+from rabbitmirror.activity_change import ActivityChange
 from rabbitmirror.adversarial_profiler import AdversarialProfiler
 from rabbitmirror.cluster_engine import ClusterEngine
 from rabbitmirror.config_manager import ConfigManager
 from rabbitmirror.export_formatter import ExportFormatter
 from rabbitmirror.parser import HistoryParser
-from rabbitmirror.suppression_index import SuppressionIndex
 from rabbitmirror.trend_analyzer import TrendAnalyzer
 
 
@@ -98,28 +98,17 @@ class TestComponentIntegration:
         assert isinstance(patterns, dict)
         assert any(key in patterns for key in ["patterns", "risk_score", "analysis"])
 
-    def test_parser_to_suppression_index_integration(
-        self, temp_upload_file, sample_parsed_data
-    ):
-        """Test integration between parser and suppression index."""
-        # Parse the data
-        parser = HistoryParser(str(temp_upload_file), "youtube")
-        parsed_result = parser.parse()
+    def test_parser_to_activity_change_integration(self, temp_upload_file):
+        """Test that parsed entries can be compared."""
+        parsed_result = HistoryParser(str(temp_upload_file), "youtube").parse()
 
-        # Calculate suppression index
-        suppression_calc = SuppressionIndex()
-        suppression_results = suppression_calc.calculate_suppression(sample_parsed_data)
+        result = ActivityChange().compare(parsed_result.entries)
 
-        # Verify suppression calculation results
-        assert isinstance(suppression_results, dict)
-        assert any(
-            key in suppression_results
-            for key in [
-                "overall_suppression",
-                "category_suppression",
-                "baseline_metrics",
-            ]
+        counted = result["entries_outside_windows"] + sum(
+            (result[window] or {"records": 0})["records"]
+            for window in ("previous_window", "recent_window")
         )
+        assert counted == len(parsed_result.entries)
 
     def test_full_analysis_pipeline_integration(
         self, temp_upload_file, sample_parsed_data
@@ -133,18 +122,17 @@ class TestComponentIntegration:
         cluster_engine = ClusterEngine()
         trend_analyzer = TrendAnalyzer()
         adversarial_profiler = AdversarialProfiler()
-        suppression_calc = SuppressionIndex()
+        activity_change = ActivityChange()
 
         # Execute all analyses
         clusters = cluster_engine.cluster_videos(parsed_data)
         trends = trend_analyzer.analyze_trends(parsed_data)
         patterns = adversarial_profiler.identify_adversarial_patterns(parsed_data)
-        suppression = suppression_calc.calculate_suppression(parsed_data)
+        change = activity_change.compare(parsed_data)
 
         # Verify all components produced results
         assert all(
-            isinstance(result, dict)
-            for result in [clusters, trends, patterns, suppression]
+            isinstance(result, dict) for result in [clusters, trends, patterns, change]
         )
 
         # Step 3: Combine results
@@ -152,7 +140,7 @@ class TestComponentIntegration:
             "clusters": clusters,
             "trends": trends,
             "patterns": patterns,
-            "suppression": suppression,
+            "activity_change": change,
             "total_videos": len(parsed_data),
         }
 
@@ -232,7 +220,7 @@ class TestComponentIntegration:
             ClusterEngine(),
             TrendAnalyzer(),
             AdversarialProfiler(),
-            SuppressionIndex(),
+            ActivityChange(),
         ]
 
         for component in components:
@@ -243,8 +231,8 @@ class TestComponentIntegration:
                     result = component.analyze_trends(malformed_data)
                 elif hasattr(component, "identify_adversarial_patterns"):
                     result = component.identify_adversarial_patterns(malformed_data)
-                elif hasattr(component, "calculate_suppression"):
-                    result = component.calculate_suppression(malformed_data)
+                elif hasattr(component, "compare"):
+                    result = component.compare(malformed_data)
 
                 # Should return a valid result or handle gracefully
                 assert result is not None

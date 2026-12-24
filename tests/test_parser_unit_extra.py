@@ -26,6 +26,9 @@ def test_parse_entry_no_caption_preserves_missing_timestamp():
                             return "/u"
                         return default
 
+                    def find_next_siblings(self, string=None):
+                        return []
+
                 return _A()
             if name == "div" and class_ == "mdl-typography--caption":
                 return None

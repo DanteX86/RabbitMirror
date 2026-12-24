@@ -128,48 +128,55 @@ class SchemaValidator:
                 },
                 "required": ["clusters"],
             },
-            "suppression_analysis": {
+            "activity_change": {
                 "$schema": "http://json-schema.org/draft-07/schema#",
-                "title": "Suppression Analysis Results Schema",
+                "title": "Activity Change Results Schema",
                 "type": "object",
                 "properties": {
-                    "suppression_results": {
-                        "type": "object",
-                        "properties": {
-                            "suppression_scores": {
-                                "type": "array",
-                                "items": {"type": "number", "minimum": 0, "maximum": 1},
-                                "description": "Suppression scores for content "
-                                "categories",
-                            },
-                            "baseline_period_days": {
-                                "type": "integer",
-                                "minimum": 1,
-                                "description": "Baseline period in days",
-                            },
-                            "categories": {
-                                "type": "array",
-                                "items": {"type": "string"},
-                                "description": "Content categories analyzed",
-                            },
-                            "suppression_threshold": {
-                                "type": "number",
-                                "minimum": 0,
-                                "maximum": 1,
-                                "description": "Threshold for significant suppression",
-                            },
-                        },
-                        "required": ["suppression_scores"],
+                    "status": {
+                        "type": "string",
+                        "enum": [
+                            "no_entries",
+                            "insufficient_history",
+                            "no_previous_activity",
+                            "compared",
+                        ],
                     },
-                    "analysis_metadata": {
-                        "type": "object",
-                        "properties": {
-                            "total_entries_analyzed": {"type": "integer", "minimum": 0},
-                            "analysis_timestamp": {"type": "string"},
+                    "interpretation": {"type": "string"},
+                    "period_days": {"type": "integer", "minimum": 1},
+                    "previous_window": {"type": ["object", "null"]},
+                    "recent_window": {"type": ["object", "null"]},
+                    "entries_outside_windows": {"type": "integer", "minimum": 0},
+                    "record_count_change": {
+                        "type": ["number", "null"],
+                        "minimum": -1,
+                        "description": "Relative change; null if not comparable",
+                    },
+                    "channel_share_changes": {
+                        "type": ["array", "null"],
+                        "items": {
+                            "type": "object",
+                            "properties": {
+                                "channel": {"type": "string"},
+                                "previous_share": {"type": "number"},
+                                "recent_share": {"type": "number"},
+                                "change": {
+                                    "type": "number",
+                                    "minimum": -1,
+                                    "maximum": 1,
+                                },
+                            },
+                            "required": ["channel", "change"],
                         },
                     },
                 },
-                "required": ["suppression_results"],
+                "required": [
+                    "status",
+                    "interpretation",
+                    "period_days",
+                    "record_count_change",
+                    "channel_share_changes",
+                ],
             },
             "pattern_analysis": {
                 "$schema": "http://json-schema.org/draft-07/schema#",

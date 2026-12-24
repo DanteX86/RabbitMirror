@@ -20,7 +20,7 @@ Run
 - Parse a history file: rabbitmirror process parse watch-history.html --output parsed.json
 - Cluster analysis: rabbitmirror analyze cluster watch-history.html --output clusters.json
 - Detect patterns: rabbitmirror analyze detect-patterns watch-history.html --threshold 0.7 --output patterns.json
-- Suppression analysis: rabbitmirror analyze analyze-suppression watch-history.html --period 30 --output suppression.json
+- Activity change: rabbitmirror analyze activity-change watch-history.html --period 30 --output activity-change.json
 - Profile simulation: rabbitmirror analyze simulate watch-history.html --duration 30 --output simulated_profile.json
 - Generate report (CLI): rabbitmirror report generate-report data.json template.html report.html --format html --theme dark
 
@@ -63,7 +63,7 @@ Key modules and roles
 - Analysis engines:
   - ClusterEngine (rabbitmirror/cluster_engine.py) — groups videos; DBSCAN/KMeans-style parameters (eps, min-samples)
   - AdversarialProfiler (rabbitmirror/adversarial_profiler.py) — detects manipulation patterns
-  - SuppressionIndex (rabbitmirror/suppression_index.py) — baseline vs. deviation suppression metrics
+  - ActivityChange (rabbitmirror/activity_change.py) — recorded viewing in two adjacent periods
   - ProfileSimulator (rabbitmirror/profile_simulator.py) — synthetic viewing profiles
   - (Trend analysis is referenced in docs; verify module presence before use)
 - Reporting/Export:
@@ -77,7 +77,7 @@ Key modules and roles
 
 Data flow
 - Input: watch-history HTML (Google Takeout) → Parser → normalized dataset
-- Processing: dataset → analysis engines (cluster, detect-patterns, suppression, simulate, optional trend)
+- Processing: dataset → analysis engines (cluster, detect-patterns, activity-change, simulate, optional trend)
 - Output: results and reports via export_formatter/report_generator (JSON/CSV/YAML/Excel/HTML)
 - Interfaces: CLI commands and TUI actions call the same underlying modules; web interface uses the same core from Flask views
 
@@ -128,7 +128,7 @@ Direct links to key files
 - Parser: rabbitmirror/parser.py
 - Cluster engine: rabbitmirror/cluster_engine.py
 - Adversarial profiler: rabbitmirror/adversarial_profiler.py
-- Suppression index: rabbitmirror/suppression_index.py
+- Activity change: rabbitmirror/activity_change.py
 - Profile simulator: rabbitmirror/profile_simulator.py
 - Report generator: rabbitmirror/report_generator.py
 - Export formatter: rabbitmirror/export_formatter.py

@@ -34,7 +34,7 @@ The TUI is organized into several tabs:
 ### 2. **Analysis Tab** 🔬
 - **Pattern Detection**: Find adversarial algorithmic patterns
 - **Video Clustering**: Group similar videos
-- **Suppression Analysis**: Detect content suppression
+- **Activity Comparison**: Compare recorded viewing in the last two 30-day periods
 - **Profile Simulation**: Generate synthetic viewing profiles
 - **Trend Analysis**: Analyze viewing trends over time
 - **Report Generation**: Create comprehensive reports

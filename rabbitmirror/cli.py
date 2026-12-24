@@ -19,6 +19,7 @@ else:
     except ModuleNotFoundError:
         from click import Group as _AliasedBase
 
+from .activity_change import ActivityChange
 from .adversarial_profiler import AdversarialProfiler
 from .cluster_engine import ClusterEngine
 from .config_manager import ConfigManager
@@ -27,7 +28,6 @@ from .parser import HistoryParser
 from .parsers.base_parser import ParserResult
 from .profile_simulator import ProfileSimulator
 from .provenance import parser_export_payload as _parser_export_payload
-from .suppression_index import SuppressionIndex
 
 
 class _ErrorLogger(Protocol):
@@ -389,12 +389,16 @@ def cluster(
         raise SystemExit(1) from e
 
 
-@analyze_group.command(name="analyze-suppression")
+@analyze_group.command(name="activity-change")
 @click.argument("history_file", type=click.Path(exists=True))
-@click.option("--period", type=int, default=30, help="Baseline period in days")
 @click.option(
-    "--output", "-o", type=click.Path(), help="Output file for suppression data"
+    "--period",
+    type=click.IntRange(min=1),
+    default=30,
+    show_default=True,
+    help="Length in days of each compared period",
 )
+@click.option("--output", "-o", type=click.Path(), help="Output file for the result")
 @click.option(
     "--format",
     "-f",
@@ -402,47 +406,57 @@ def cluster(
     type=click.Choice(["json", "csv", "yaml", "excel"]),
     default="json",
 )
-@click.option(
-    "--threshold", "-t", type=float, default=0.5, help="Suppression threshold"
-)
-@click.option(
-    "--category-filter", "-cf", multiple=True, help="Filter specific categories"
-)
-def analyze_suppression(
+def activity_change(
     history_file: str,
     period: int,
     output: Optional[str],
     output_format: str,
-    threshold: float = 0.5,
-    category_filter: tuple = (),
 ):
-    """Analyze content suppression patterns."""
+    """Compare recorded viewing in the last two periods.
+
+    Describes changes in what was watched. It cannot show suppression or
+    explain why viewing changed.
+    """
     try:
         parser = HistoryParser(history_file, "youtube")
         result = parser.parse()
         _report_parser_warnings(result)
-        entries = result.entries
 
-        analyzer = SuppressionIndex(baseline_period_days=period)
-        results = analyzer.calculate_suppression(entries)
+        results = ActivityChange(period_days=period).compare(result.entries)
 
         if output:
             output_file = _export_analysis_result(
                 results, result, Path(output), output_format, Path(history_file)
             )
-            click.echo(f"✅ Exported suppression analysis to {output_file}")
+            click.echo(f"✅ Exported activity comparison to {output_file}")
         else:
             click.echo(results)
 
     except RabbitMirrorError as e:
-        symbolic_logger.log_error("suppression_error", e.to_dict())
+        symbolic_logger.log_error("activity_change_error", e.to_dict())
         click.echo(f"❌ {format_error_message(e)}", err=True)
         raise SystemExit(1) from e
     except Exception as e:
-        context = create_error_context("analyze_suppression", file=history_file)
-        symbolic_logger.log_error("suppression_error", e, context)
-        click.echo(f"❌ Unexpected error analyzing suppression: {str(e)}", err=True)
+        context = create_error_context("activity_change", file=history_file)
+        symbolic_logger.log_error("activity_change_error", e, context)
+        click.echo(f"❌ Unexpected error comparing activity: {str(e)}", err=True)
         raise SystemExit(1) from e
+
+
+@analyze_group.command(
+    name="analyze-suppression",
+    hidden=True,
+    context_settings={"ignore_unknown_options": True},
+)
+@click.argument("arguments", nargs=-1, type=click.UNPROCESSED)
+def analyze_suppression(arguments: tuple):
+    """Explain that the suppression score was removed."""
+    raise click.ClickException(
+        "analyze-suppression was removed: its score stayed at or near zero "
+        "whatever the history contained, and a watch history cannot show "
+        "suppression. Discard earlier scores. To compare recorded viewing between "
+        "two periods, use: rabbitmirror analyze activity-change"
+    )
 
 
 @analyze_group.command(name="detect-patterns")

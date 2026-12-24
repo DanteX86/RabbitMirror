@@ -7,6 +7,29 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed — 2026-12-23
+
+- Read event times from the Takeout page layout, where the time is plain text at
+  the end of each record. The parser looked only for a nested caption element, so
+  records in that layout were excluded as `missing_timestamp`. Their two side
+  cells are no longer counted as records. YouTube parser version is now 1.0.2.
+
+### Removed — 2026-12-23
+
+- **Breaking:** Remove `SuppressionIndex`, the `suppression_analysis` schema, and
+  the suppression dashboard. The overall score compared two halves of the history
+  split by record count, so it was 0 for even totals and slightly negative for odd
+  ones. The parser never sets categories, so category scores were also 0. The
+  dashboard read a field the analysis never produced, and `--threshold` and
+  `--category-filter` had no effect. **Discard earlier suppression results.**
+- `analyze analyze-suppression` now exits with an error naming its replacement.
+
+### Added — 2026-12-23
+
+- Add `ActivityChange` and `analyze activity-change`, which compare recorded
+  viewing in two adjacent, equal-length periods and report when the history cannot
+  support a comparison. Results describe recorded viewing, not suppression.
+
 ### Fixed — 2026-11-28
 
 - Repair CI setup by selecting Ubuntu 24.04 for the supported Python matrix,

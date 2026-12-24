@@ -8,7 +8,7 @@ This document provides detailed technical documentation of all analysis algorith
 
 - [Pattern Detection Algorithms](#pattern-detection-algorithms)
 - [Content Clustering Methods](#content-clustering-methods)
-- [Suppression Analysis Logic](#suppression-analysis-logic)
+- [Activity Change Logic](#activity-change-logic)
 - [Profile Simulation Approaches](#profile-simulation-approaches)
 - [Temporal Analysis Techniques](#temporal-analysis-techniques)
 - [Algorithm Parameters Reference](#algorithm-parameters-reference)
@@ -223,57 +223,21 @@ Cluster Formation: Connected components of core and border points
 
 ---
 
-## Suppression Analysis Logic
+## Activity Change Logic
 
-### Baseline Comparison Algorithm
+**Module**: `activity_change.py`
+**Method**: `ActivityChange.compare()`
 
-**Module**: `suppression_index.py`
-**Method**: `calculate_suppression()`
+Compares two adjacent windows of `period_days` each. The recent window ends at the last record, so it always contains at least one.
 
-#### Algorithm Description
-Detects content suppression by comparing recommendation frequencies between baseline and analysis periods.
-
-#### Mathematical Foundation
 ```
-Baseline Period: First baseline_period_days of data
-Analysis Period: Remaining data after baseline period
-Overall Suppression: 1.0 - (analysis_views / baseline_views)
-Category Suppression: 1.0 - (analysis_freq[category] / baseline_freq[category])
+Record count change: recent_records / previous_records - 1
+Channel share change: recent_share[channel] - previous_share[channel]
 ```
 
-#### Metrics Calculated
-1. **Overall Suppression Index**: Global recommendation reduction
-2. **Category-Specific Suppression**: Per-category analysis
-3. **View Velocity**: Videos per unit time comparison
-4. **Channel Diversity**: Unique channel count analysis
+Shares use only records that name a channel; the rest are counted separately. Changes are `null` when the history does not cover both windows or the previous window is empty.
 
-#### Implementation Steps
-1. **Data Splitting**: Divide history into baseline and analysis periods
-2. **Metric Calculation**: Compute frequency metrics for each period
-3. **Suppression Index**: Calculate relative frequency changes
-4. **Temporal Analysis**: Track suppression patterns over time
-
-#### Suppression Index Interpretation
-- **0.0**: No suppression detected
-- **0.1-0.3**: Mild suppression
-- **0.3-0.6**: Moderate suppression
-- **0.6-1.0**: Severe suppression
-
----
-
-### Temporal Pattern Analysis
-
-**Module**: `suppression_index.py`
-**Method**: `_analyze_temporal_patterns()`
-
-#### Algorithm Description
-Analyzes how content suppression varies over different time periods.
-
-#### Analysis Dimensions
-- **Hourly Patterns**: Time-of-day suppression variations
-- **Daily Patterns**: Day-of-week suppression patterns
-- **Seasonal Patterns**: Long-term suppression trends
-- **Event Correlation**: Suppression around specific events
+A watch history does not record what was recommended or withheld, so these values cannot show suppression.
 
 ---
 
@@ -433,12 +397,9 @@ pattern_detection:
   session_gap: 30             # Session boundary (minutes)
 ```
 
-#### Suppression Analysis Parameters
+#### Activity Change Parameters
 ```yaml
-suppression_analysis:
-  baseline_period: 30          # Baseline period (days)
-  detection_threshold: 0.5     # Suppression detection threshold
-  categories: []               # Specific categories to analyze
+period_days: 30                # Length of each compared window
 ```
 
 #### Trend Analysis Parameters

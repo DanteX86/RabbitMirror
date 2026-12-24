@@ -22,7 +22,11 @@ class YouTubeParser(BaseParser):
 
     PLATFORM_NAME = "youtube"
     SUPPORTED_FORMATS = [".html", ".htm"]
-    VERSION = "1.0.1"
+    VERSION = "1.0.2"
+
+    # Each Takeout record has a body cell plus these two side cells, which hold
+    # product and location details rather than viewing records.
+    SIDE_CELL_CLASSES = {"mdl-typography--text-right", "mdl-typography--caption"}
 
     def validate_format(self, file_path: Union[str, Path]) -> bool:
         """
@@ -83,7 +87,7 @@ class YouTubeParser(BaseParser):
             List of raw entry elements
         """
         # YouTube uses div.content-cell for each video entry
-        entries = soup.select("div.content-cell")
+        entries = self.record_cells(soup)
 
         if not entries:
             # Try alternative selectors for different YouTube export formats
@@ -95,6 +99,32 @@ class YouTubeParser(BaseParser):
                     break
 
         return entries
+
+    @classmethod
+    def record_cells(cls, soup: Any) -> List[Any]:
+        """Return the cells that hold viewing records, without their side cells."""
+        return [
+            cell
+            for cell in soup.select("div.content-cell")
+            if not cls.SIDE_CELL_CLASSES.intersection(cell.get("class") or [])
+        ]
+
+    @staticmethod
+    def timestamp_text(entry: Any, title_link: Any) -> Optional[str]:
+        """Return the text that should hold a record's event time.
+
+        Takeout writes the time as plain text at the end of the body cell, after
+        the title and channel links. A nested caption element is also accepted.
+        """
+        caption = entry.find("div", class_="mdl-typography--caption")
+        if caption:
+            return str(caption.get_text())
+        trailing = [
+            str(text)
+            for text in title_link.find_next_siblings(string=True)
+            if text.strip()
+        ]
+        return trailing[-1] if trailing else None
 
     def _parse_entry(self, raw_entry: Any) -> Optional[Dict[str, Any]]:
         """
@@ -122,9 +152,9 @@ class YouTubeParser(BaseParser):
             video_id = self._extract_video_id(url)
 
             # Extract timestamp
-            timestamp_element = raw_entry.find("div", class_="mdl-typography--caption")
-            timestamp_raw = timestamp_element.get_text() if timestamp_element else None
-            timestamp_fields = self._timestamp_fields(timestamp_raw)
+            timestamp_fields = self._timestamp_fields(
+                self.timestamp_text(raw_entry, title_link)
+            )
 
             # Extract channel name if available
             channel_name = self._extract_channel_name(raw_entry)

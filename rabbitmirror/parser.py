@@ -72,7 +72,7 @@ class HistoryParser:
         self.excluded_entries = []
         failed_entries = 0
 
-        for i, entry in enumerate(soup.select("div.content-cell")):
+        for i, entry in enumerate(YouTubeParser.record_cells(soup)):
             try:
                 parsed_entry = self._parse_entry(entry)
                 if parsed_entry:
@@ -117,8 +117,7 @@ class HistoryParser:
             url = title_tag.get("href", "").strip()
 
             # Use the same evidence-preserving conversion as the platform parser.
-            timestamp_tag = entry.find("div", class_="mdl-typography--caption")
-            timestamp_raw = timestamp_tag.get_text() if timestamp_tag else None
+            timestamp_raw = YouTubeParser.timestamp_text(entry, title_tag)
             timestamp_fields = YouTubeParser(
                 ParserConfig(file_path=self.file_path)
             )._timestamp_fields(timestamp_raw)

@@ -69,7 +69,7 @@ rabbitmirror/
 │   ├── adversarial_profiler.py  # Pattern detection
 │   ├── profile_simulator.py     # Profile simulation
 │   ├── export_formatter.py      # Data export
-│   ├── suppression_index.py     # Content suppression analysis
+│   ├── activity_change.py       # Recorded activity comparison
 │   ├── qr_generator.py          # QR code generation
 │   ├── report_generator.py      # Report generation
 │   └── symbolic_logger.py       # Logging utilities

@@ -8,7 +8,7 @@ RabbitMirror is a Python-based YouTube Watch History Analysis Tool that provides
 ### Main Components
 - **TUI Module**: `rabbitmirror/tui.py` - Modern Textual-based terminal interface
 - **CLI Module**: `rabbitmirror/cli.py` - Click-based command-line interface
-- **Core Analysis**: Pattern detection, clustering, suppression analysis
+- **Core Analysis**: Pattern detection, clustering, activity comparison
 - **Export/Import**: Multiple format support (JSON, CSV, YAML, Excel)
 - **Web Interface**: Flask-based web dashboard
 
@@ -41,7 +41,7 @@ RabbitMirror is a Python-based YouTube Watch History Analysis Tool that provides
 2. **Analysis Tab**:
    - Pattern detection tools
    - Content clustering
-   - Suppression analysis
+   - Activity comparison
    - Profile simulation
    - Trend analysis
    - Report generation
@@ -73,7 +73,7 @@ RabbitMirror is a Python-based YouTube Watch History Analysis Tool that provides
 2. **analyze**: Analysis commands
    - `cluster`: Video clustering
    - `detect-patterns`: Pattern detection
-   - `analyze-suppression`: Content suppression analysis
+   - `activity-change`: Recorded activity comparison
    - `simulate`: Profile simulation
    - `trend-analysis`: Trend analysis
 
@@ -124,7 +124,7 @@ RabbitMirror is a Python-based YouTube Watch History Analysis Tool that provides
 1. **HistoryParser**: Parses YouTube watch history HTML
 2. **AdversarialProfiler**: Detects algorithmic manipulation
 3. **ClusterEngine**: Groups similar videos
-4. **SuppressionIndex**: Analyzes content suppression
+4. **ActivityChange**: Compares recorded viewing in two periods
 5. **TrendAnalyzer**: Temporal pattern analysis
 6. **ProfileSimulator**: Generates synthetic profiles
 
@@ -160,7 +160,7 @@ RabbitMirror/
 │   ├── parser.py             # HTML parsing
 │   ├── cluster_engine.py     # Video clustering
 │   ├── adversarial_profiler.py  # Pattern detection
-│   ├── suppression_index.py  # Suppression analysis
+│   ├── activity_change.py    # Recorded activity comparison
 │   ├── trend_analyzer.py     # Trend analysis
 │   ├── profile_simulator.py  # Profile simulation
 │   ├── config_manager.py     # Configuration
