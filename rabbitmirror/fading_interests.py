@@ -1,8 +1,9 @@
-"""Show which regular viewing has faded, and the records behind each finding.
+"""Show what has faded, what is new, and the records behind each finding.
 
 Compares two adjacent, equal-length periods ending at the last dated record.
 Unlike a before/after count, it asks whether a topic was a *regular* part of the
-earlier period, so one busy weekend is not mistaken for a lost interest.
+earlier period and is one now, so one busy weekend is mistaken for neither a lost
+interest nor a new one.
 """
 
 import math
@@ -22,7 +23,7 @@ INTERPRETATION = (
 RULES = {
     "regular_week_share": 0.75,  # watched in at least this share of earlier weeks
     "burst_share": 0.75,  # at least this share of views within two calendar days
-    "faded_ratio": 0.5,  # count and share both at or below this ratio of before
+    "change_ratio": 0.5,  # count and share both at or below this ratio of the other
     "min_topic_views": 4,  # fewer views than this are not interpreted
     "min_period_views": 20,  # fewer views than this make a period thin
     "gap_days": 7,  # flag this many days in a row without any record
@@ -100,6 +101,9 @@ class FadingInterests:
         result["cautions"] += self._cautions("recent", recent, middle, end)
         thin = min(len(earlier), len(recent)) < RULES["min_period_views"]
 
+        older: Counter = Counter(
+            self._topic(entry) for when, entry in dated if when <= start
+        )
         groups: Dict[str, Tuple[Dated, Dated]] = {}
         for index, period in enumerate((earlier, recent)):
             for when, entry in period:
@@ -115,6 +119,7 @@ class FadingInterests:
                     topic,
                     self._pattern(before, len(earlier), start),
                     self._pattern(after, len(recent), middle),
+                    older[topic],
                     thin,
                 )
             )
@@ -224,50 +229,67 @@ class FadingInterests:
         return outside if outside and self._is_regular(outside) else period
 
     def _finding(
-        self, topic: str, before: Dict[str, Any], after: Dict[str, Any], thin: bool
+        self,
+        topic: str,
+        before: Dict[str, Any],
+        after: Dict[str, Any],
+        older: int,
+        thin: bool,
     ) -> Dict[str, Any]:
-        label = self._label(before, after)
+        label = self._label(before, after, older)
         interpretation, alternative = TEXT[label]
+        if label in ("burst_now", "growing") and older >= RULES["min_topic_views"]:
+            interpretation += " You also watched it further back, so it is not new."
         return {
             "topic": topic,
             "label": label,
             "tentative": thin or label == "too_few_views",
-            "observation": self._observation(before, after),
+            "observation": self._observation(before, after, older),
             "interpretation": interpretation,
             "alternative": alternative,
+            "older_views": older,
             "earlier": before,
             "recent": after,
         }
 
-    def _label(self, before: Dict[str, Any], after: Dict[str, Any]) -> str:
+    def _label(self, before: Dict[str, Any], after: Dict[str, Any], older: int) -> str:
         if max(before["views"], after["views"]) < RULES["min_topic_views"]:
             return "too_few_views"
-        if not before["views"]:
-            return "new"
-        if before["views"] < RULES["min_topic_views"]:
-            return "not_regular_before"
         habit, now = self._habit(before), self._habit(after)
-        if before["outside_busiest"] and habit is before:
-            return "burst_before"
-        if not self._is_regular(habit):
-            return "not_regular_before"
+        burst_before = before["outside_busiest"] and habit is before
+        burst_now = after["outside_busiest"] and now is after
+        regular_now = self._is_regular(now) and not burst_now
+        if burst_before or not self._is_regular(habit):
+            # An earlier burst was not a habit, so it does not hide a new one.
+            usual = before["outside_busiest"] if burst_before else before
+            if regular_now and self._at_most_half(usual, now):
+                returned = older >= RULES["min_topic_views"]
+                return "returned" if returned else "new_interest"
+            if after["views"] >= RULES["min_topic_views"] and self._at_most_half(
+                before, after
+            ):
+                return "burst_now" if burst_now else "growing"
+            return "burst_before" if burst_before else "not_regular_before"
         if not after["views"]:
             return "disappeared"
-        ratio = RULES["faded_ratio"]
-        if (
-            now["views"] <= ratio * habit["views"]
-            and now["share"] <= ratio * habit["share"]
-        ):
+        if self._at_most_half(now, habit):
             return "faded"
         # Too few recent views cannot show whether viewing is still regular.
-        bunched = after["outside_busiest"] and now is after
-        if after["views"] >= RULES["min_topic_views"] and (
-            bunched or not self._is_regular(now)
-        ):
+        if after["views"] >= RULES["min_topic_views"] and not regular_now:
             return "uneven_now"
         return "continuing"
 
-    def _observation(self, before: Dict[str, Any], after: Dict[str, Any]) -> str:
+    @staticmethod
+    def _at_most_half(less: Dict[str, Any], more: Dict[str, Any]) -> bool:
+        ratio = RULES["change_ratio"]
+        return bool(
+            less["views"] <= ratio * more["views"]
+            and less["share"] <= ratio * more["share"]
+        )
+
+    def _observation(
+        self, before: Dict[str, Any], after: Dict[str, Any], older: int
+    ) -> str:
         text = (
             f"{before['views']} of {before['period_views']} views "
             f"({before['share']:.0%}) earlier, {after['views']} of "
@@ -293,6 +315,8 @@ class FadingInterests:
                         f" Without those two days, {habit['views']} views still fell "
                         f"in {habit['active_weeks']} of {self.weeks} weeks."
                     )
+        if older:
+            text += f" Older views, from before both periods: {older}."
         return text
 
 
@@ -313,6 +337,27 @@ TEXT = {
         "You may be watching the same amount on fewer days, or have been away for "
         "part of the period.",
     ),
+    "new_interest": (
+        "This was not a regular part of your viewing before, and now it is. It is too "
+        "early to call it lasting.",
+        "It could be a project that ends in a few weeks, or something watched for "
+        "someone else.",
+    ),
+    "returned": (
+        "You watched this further back, not regularly in the earlier period, and "
+        "regularly now.",
+        "It may come and go with a season or a channel's schedule.",
+    ),
+    "burst_now": (
+        "This takes up more of your recent viewing, but most of it came within two "
+        "days. That is too little to call it a habit.",
+        "It could be a one-off project, or the start of something that lasts.",
+    ),
+    "growing": (
+        "This takes up more of your recent viewing, but not across enough weeks to "
+        "call it regular.",
+        "It may be an interest that only just started, or a passing one.",
+    ),
     "burst_before": (
         "Most earlier views came within two days, so this looks like a short burst "
         "rather than an established habit.",
@@ -326,10 +371,6 @@ TEXT = {
     "continuing": (
         "This was regular before and has not clearly faded.",
         "The topic may hold steady while the videos inside it change.",
-    ),
-    "new": (
-        "This has no records in the earlier period.",
-        "It may be an older interest that returned, or a one-off project.",
     ),
     "too_few_views": (
         "There are too few views to interpret.",
@@ -350,10 +391,13 @@ HEADINGS = {
     "disappeared": "DISAPPEARED",
     "faded": "FADED",
     "uneven_now": "REGULAR BEFORE, UNEVEN NOW",
+    "new_interest": "NEW INTEREST",
+    "returned": "RETURNED",
+    "burst_now": "RECENT BURST",
+    "growing": "MORE THAN BEFORE, NOT REGULAR",
     "burst_before": "SHORT BURST EARLIER",
     "not_regular_before": "NOT REGULAR EARLIER",
     "continuing": "CONTINUING",
-    "new": "NEW RECENTLY",
     "too_few_views": "TOO FEW VIEWS",
 }
 
@@ -370,7 +414,7 @@ def _record_line(record: Dict[str, Any]) -> str:
 
 def render_text(result: Dict[str, Any], show_records: bool = False) -> str:
     """Render a comparison for reading in a terminal."""
-    lines = ["What used to be regular in your viewing, and has it faded?", ""]
+    lines = ["What has faded in your viewing, and what is new?", ""]
     for name in ("earlier", "recent"):
         period = result[name]
         if period:
@@ -395,7 +439,16 @@ def render_text(result: Dict[str, Any], show_records: bool = False) -> str:
     if show_records:
         lines += [_record_line(record) for record in result["unclassified"]]
 
+    few = [f for f in result["findings"] if f["label"] == "too_few_views"]
+    if few and not show_records:
+        count = sum(f["earlier"]["views"] + f["recent"]["views"] for f in few)
+        lines.append(
+            f"Too few views to interpret: {len(few)} topics with {count} views in all. "
+            "Use --records to list them."
+        )
     for finding in result["findings"]:
+        if finding["label"] == "too_few_views" and not show_records:
+            continue
         tentative = " (tentative)" if finding["tentative"] else ""
         weeks = " | ".join(
             " ".join(str(n) for n in finding[name]["views_by_week"])

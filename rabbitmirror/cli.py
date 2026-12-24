@@ -496,7 +496,7 @@ def fading_interests(
     records: bool,
     output: Optional[str],
 ):
-    """Show what used to be regular viewing and has faded.
+    """Show which regular viewing has faded and which is new.
 
     Separates regular viewing from short bursts. It cannot explain why viewing
     changed.

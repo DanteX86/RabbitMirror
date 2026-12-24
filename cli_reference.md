@@ -168,9 +168,9 @@ rabbitmirror analyze activity-change watch-history.html --period 14 --output cha
 
 ---
 
-#### `fading-interests` - What Was Regular and Has Faded
+#### `fading-interests` - What Has Faded and What Is New
 
-Compare the last few weeks with the weeks before them, and show which regular viewing has faded or disappeared. Short bursts are kept separate. It cannot explain why viewing changed.
+Compare the last few weeks with the weeks before them, and show which regular viewing has faded or disappeared, and which is new. Short bursts, earlier or recent, are kept separate. It cannot explain why viewing changed.
 
 **Syntax:**
 ```bash
