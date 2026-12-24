@@ -147,7 +147,7 @@ python_requires = ">=3.9"
 
 ### **Documentation**
 - User Guide: README.md
-- API Reference: https://github.com/DanteX86/RabbitMirror/tree/main/docs
+- Documentation source: https://github.com/DanteX86/RabbitMirror/tree/main/docs
 - Contributing: CONTRIBUTING.md
 - Changelog: CHANGELOG.md
 

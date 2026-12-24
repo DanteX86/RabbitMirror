@@ -214,7 +214,7 @@ jobs:
 
           ## Links
 
-          - [Documentation](https://github.com/DanteX86/RabbitMirror/tree/main/docs)
+          - [Documentation source](https://github.com/DanteX86/RabbitMirror/tree/main/docs)
           - [PyPI Package](https://pypi.org/project/rabbitmirror/)
           - [Report Issues](https://github.com/DanteX86/RabbitMirror/issues)
         draft: false
