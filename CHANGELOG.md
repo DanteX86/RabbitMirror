@@ -44,6 +44,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added — 2026-12-23
 
+- Report new interests, returning interests and recent bursts in `analyze
+  fading-interests`, and summarize topics with too few views to interpret.
 - Add `FadingInterests` and `analyze fading-interests` (draft), restoring the question
   behind the removed suppression index: what used to be regular and has faded? It
   compares two dated periods by count, share and weekly spread, separates regular

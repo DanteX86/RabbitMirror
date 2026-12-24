@@ -1,8 +1,8 @@
 """Write two fictional Takeout-style histories with identical topic totals.
 
 Both viewers watch the same videos on the same channels. Only the dates of the
-Woodworking and Guitar videos differ: one viewer spreads them over weeks, the
-other watches each set in a single weekend.
+Woodworking, Guitar and Home repair videos differ: one viewer spreads them over
+weeks, the other watches each set in a single weekend.
 
 Usage: python examples/fading_interests/make_histories.py [OUTPUT_DIR]
 """
@@ -16,6 +16,7 @@ END = datetime(2026, 3, 29, 20)  # a Sunday; also the last record of both histor
 TOPICS = {
     "Oak Street Workshop": "Woodworking",
     "Six String Basics": "Guitar",
+    "Fix It Yourself": "Home repair",
     "Evening Headlines": "News",
     "Weeknight Kitchen": "Cooking",
 }
@@ -28,6 +29,9 @@ def _shared():
         for days in (1, 4):
             when = END - timedelta(weeks=week, days=days, hours=1)
             views.append(("Weeknight Kitchen", when))
+    # Two early Home repair views and two recent ones, before the rest are added.
+    for days in (5, 25, 38, 47):
+        views.append(("Fix It Yourself", END - timedelta(days=days, hours=5)))
     # One channel missing from the topic file and one record without a channel.
     views.append(("Curious Clips", END - timedelta(days=10, hours=2)))
     views.append((None, END - timedelta(days=40, hours=2)))
@@ -43,7 +47,7 @@ def _weekend(saturday, count):
 
 
 def weekly_viewer():
-    """Woodworking every week throughout; Guitar every week, then none."""
+    """Woodworking throughout; Guitar, then none; Home repair in recent weeks."""
     wood = [
         END - timedelta(weeks=week, days=days, hours=3)
         for week in range(8)
@@ -54,18 +58,28 @@ def weekly_viewer():
         for week in range(4, 8)
         for days in (1, 3, 6)
     ]
-    return wood, guitar
+    repair = [
+        END - timedelta(weeks=week, days=days, hours=5)
+        for week in range(4)
+        for days in (1, 2, 3, 6)
+    ]
+    return wood, guitar, repair
 
 
 def weekend_viewer():
     """The same numbers of videos, each set in one weekend."""
-    return _weekend(datetime(2026, 2, 7), 16), _weekend(datetime(2026, 2, 21), 12)
+    return (
+        _weekend(datetime(2026, 2, 7), 16),
+        _weekend(datetime(2026, 2, 21), 12),
+        _weekend(datetime(2026, 3, 14), 16),
+    )
 
 
-def _html(wood, guitar):
+def _html(wood, guitar, repair):
     views = _shared()
     views += [("Oak Street Workshop", when) for when in wood]
     views += [("Six String Basics", when) for when in guitar]
+    views += [("Fix It Yourself", when) for when in repair]
     views.sort(key=lambda view: view[1])
     seen: dict = {}
     cells = []

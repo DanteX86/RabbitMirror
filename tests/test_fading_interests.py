@@ -71,6 +71,21 @@ def test_identical_totals_with_different_timing_are_read_differently(demo):
     assert weekend["Guitar"]["earlier"]["views_by_week"] == [0, 0, 12, 0]
 
 
+def test_the_same_growth_is_a_new_interest_or_a_burst(demo):
+    """The brief's example: 2 views, then 18, with 16 of them in one weekend."""
+    _, weekly, _ = compare_demo(demo, "weekly")
+    _, weekend, _ = compare_demo(demo, "weekend")
+
+    for viewer in (weekly, weekend):
+        assert viewer["Home repair"]["earlier"]["views"] == 2
+        assert viewer["Home repair"]["recent"]["views"] == 18
+    assert weekly["Home repair"]["label"] == "new_interest"
+    assert weekend["Home repair"]["label"] == "burst_now"
+    assert "with 16 of 18 in the two days from Sat 14 Mar 2026" in (
+        weekend["Home repair"]["observation"]
+    )
+
+
 def test_every_view_is_in_a_finding_or_listed_as_unclassified(demo):
     _, findings, result = compare_demo(demo, "weekly")
     for period in ("earlier", "recent"):
@@ -105,7 +120,7 @@ def test_small_or_irregular_topics_are_not_called_faded():
     assert finding(entries, "rare")["label"] == "too_few_views"
     assert finding(entries, "two-week")["label"] == "not_regular_before"
     fresh = background() + views("fresh", 1, 2, 3, 4)
-    assert finding(fresh, "fresh")["label"] == "new"
+    assert finding(fresh, "fresh")["label"] == "growing"
 
 
 HABIT = (29, 33, 36, 40, 43, 47, 50, 54)  # two views in each earlier week
@@ -145,6 +160,61 @@ def test_regular_viewing_that_becomes_bunched_is_not_called_continuing(recent):
     result = finding(background() + views("a", *HABIT, *recent), "a")
     assert result["label"] == "uneven_now"
     assert "may be fading" in result["interpretation"]
+
+
+NOW = tuple(day - 28 for day in HABIT)  # two views in each recent week
+
+
+@pytest.mark.parametrize(
+    "days, label",
+    [
+        (NOW, "new_interest"),
+        ((*NOW, 60), "new_interest"),  # one old view is not an old interest
+        ((*NOW, 57, 58, 60, 62), "returned"),
+        ((*NOW, *binge(45, 16)), "new_interest"),  # an earlier binge was no habit
+        ((*NOW, *binge(17, 24)), "new_interest"),  # nor does a recent one hide it
+        (binge(10, 8), "burst_now"),
+        ((*binge(10, 8), 57, 58, 60, 62), "burst_now"),
+        ((1, 2, 3, 4, 5, 6), "growing"),
+        ((*NOW, 30, 33, 36, 39, 40), "not_regular_before"),  # 5 to 8: not doubled
+        ((*HABIT, *NOW, *binge(10, 30)), "continuing"),  # regular all along
+        ((1, 8, 15), "too_few_views"),
+    ],
+)
+def test_recent_growth(days, label):
+    assert finding(background() + views("a", *days), "a")["label"] == label
+
+
+def test_growth_needs_both_count_and_share_to_rise():
+    # Everything grows together: the count doubles but the share holds.
+    quiet = views("daily", *range(28), 28, 35, 42, 49, 56, 60)
+    quiet += views("a", *NOW, 30, 33)
+    result = finding(quiet, "a")
+    assert result["recent"]["views"] == 4 * result["earlier"]["views"]
+    assert result["label"] == "not_regular_before"
+
+
+@pytest.mark.parametrize("days", [binge(10, 8), (1, 2, 3, 4, 5, 6)])
+def test_recent_growth_in_an_old_interest_is_not_called_new(days):
+    old = finding(background() + views("a", *days, 57, 58, 60, 62), "a")
+    assert "so it is not new" in old["interpretation"]
+    fresh = finding(background() + views("a", *days), "a")
+    assert "not new" not in fresh["interpretation"]
+
+
+def test_topics_with_too_few_views_are_summarized():
+    entries = background() + views("once", 3) + views("twice", 5, 40)
+    result = FadingInterests().compare(entries)
+    text = render_text(result)
+    assert "Too few views to interpret: 2 topics with 3 views in all" in text
+    assert "TOO FEW VIEWS: once" not in text
+    assert "TOO FEW VIEWS: once" in render_text(result, show_records=True)
+
+
+def test_older_views_are_counted_in_the_observation():
+    result = finding(background() + views("a", *NOW, 57, 58, 60, 62), "a")
+    assert result["older_views"] == 4
+    assert "Older views, from before both periods: 4." in result["observation"]
 
 
 @pytest.mark.parametrize(
@@ -195,7 +265,7 @@ def test_command_shows_records_and_saves_the_result(demo, tmp_path):
     assert "the cause of any change stays open" in run.output
     saved = json.loads(output.read_text())
     assert saved["findings"][0]["topic"] == "Guitar"
-    assert saved["rules"]["faded_ratio"] == 0.5
+    assert saved["rules"]["change_ratio"] == 0.5
 
     by_channel = CliRunner().invoke(cli, arguments)
     assert "each channel is treated as its own topic" in by_channel.output
