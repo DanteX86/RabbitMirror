@@ -28,7 +28,7 @@ RabbitMirror provides a comprehensive set of APIs for analyzing YouTube watch hi
    - :doc:`export` - Export data to various formats
 
 **Analysis & Visualization**
-   - :doc:`analysis` - Advanced analytics and pattern detection
+   - :doc:`analysis` - Activity counts and comparisons
    - :doc:`visualization` - Generate charts and visualizations
 
 **Infrastructure**
@@ -50,7 +50,7 @@ Core Classes
    ClusterEngine
    ExportFormatter
    TrendAnalyzer
-   AdversarialProfiler
+   activity_counts.ActivityCounts
    DashboardGenerator
    ReportGenerator
 
@@ -112,15 +112,15 @@ Advanced Analysis
 
 .. code-block:: python
 
-   from rabbitmirror import TrendAnalyzer, AdversarialProfiler
+   from rabbitmirror.activity_counts import ActivityCounts
+   from rabbitmirror.trend_analyzer import TrendAnalyzer
 
    # Trend analysis
    trend_analyzer = TrendAnalyzer()
    trends = trend_analyzer.analyze_trends(data["entries"])
 
-   # Behavioral profiling
-   profiler = AdversarialProfiler()
-   profile = profiler.generate_profile(data["entries"])
+   # Plain activity counts
+   counts = ActivityCounts().count(data["entries"])
 
 Error Handling
 """"""""""""""

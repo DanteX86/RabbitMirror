@@ -74,7 +74,7 @@ The TUI is organized into five main tabs, each serving specific functionality:
 #### Interactive Elements
 - **File Selection Button**: Opens modal file browser
 - **Quick Parse Button**: Parses selected file immediately
-- **Quick Analysis Button**: Runs basic pattern detection and clustering
+- **Quick Analysis Button**: Counts activity and clusters videos
 - **View Results Button**: Opens results viewer modal
 - **Progress Bar**: Shows operation progress (0-100%)
 - **Status Display**: Real-time operation updates
@@ -96,13 +96,13 @@ The file selection modal provides:
 🔬 Advanced Analysis Tools
 [Tool descriptions and capabilities]
 
-🔍 Pattern Detection
-[Pattern detection tools and options]
-[🎯 Detect Patterns] [🔄 Cluster Videos]
+🔢 Counts and Groups
+[Count and clustering tools]
+[🔢 Count Activity] [🔄 Cluster Videos]
 
 📉 Content Analysis
 [Content analysis tools]
-[📉 Analyze Suppression] [📊 Trend Analysis]
+[📉 Compare Activity] [📊 Trend Analysis]
 
 📋 Advanced Tools
 [Advanced analysis features]
@@ -110,20 +110,19 @@ The file selection modal provides:
 
 ⚙️ Analysis Options
 [Configuration inputs for analysis parameters]
-[Threshold Input] [Format Input]
+[Format Input]
 ```
 
 #### Interactive Elements
 - **Analysis Tool Buttons**: Each tool launches specific analysis
 - **Configuration Inputs**:
-  - Threshold slider/input (0.1-1.0)
   - Output format selection
 - **Parameter Controls**: Tool-specific options
 
 #### Analysis Tools Available
-1. **Detect Patterns**: Adversarial pattern detection
+1. **Count Activity**: Repeat, rapid-start and session counts
 2. **Cluster Videos**: Video clustering using DBSCAN
-3. **Analyze Suppression**: Content suppression analysis
+3. **Compare Activity**: Recorded activity comparison
 4. **Trend Analysis**: Temporal pattern analysis
 5. **Simulate Profile**: Generate synthetic profiles
 6. **Generate Report**: Create comprehensive reports
@@ -173,10 +172,6 @@ Results are displayed in structured tables showing:
 [Default format and export preferences]
 [Format Selection Input]
 
-🎯 Analysis Settings
-[Default analysis parameters]
-[Threshold Input Field]
-
 [💾 Save Settings]
 ```
 
@@ -185,7 +180,6 @@ Results are displayed in structured tables showing:
 |---------|------|---------|-------------|
 | Output Directory | Path | Current directory | Default save location |
 | Default Format | Choice | json | Default export format |
-| Analysis Threshold | Float | 0.7 | Default sensitivity (0.1-1.0) |
 
 #### Interactive Elements
 - **Input Fields**: Text inputs for configuration values
@@ -369,14 +363,14 @@ The TUI uses CSS for styling with the following organization:
 ### Shared Components
 The TUI leverages the same core components as the CLI:
 - **HistoryParser**: File parsing engine
-- **Analysis Engines**: Pattern detection, clustering, etc.
+- **Analysis Engines**: Activity counts, clustering, etc.
 - **Export Formatters**: Data export capabilities
 - **Configuration Manager**: Settings persistence
 
 ### Command Equivalence
 TUI operations map directly to CLI commands:
 - **Quick Parse** → `rabbitmirror process parse`
-- **Detect Patterns** → `rabbitmirror analyze detect-patterns`
+- **Count Activity** → `rabbitmirror analyze activity-counts`
 - **Cluster Videos** → `rabbitmirror analyze cluster`
 - **Generate Report** → `rabbitmirror report generate-report`
 

@@ -11,18 +11,18 @@
 - **Step 2**: Parse your data and run quick analysis
 - **Quick Actions**:
   - 🔍 **Quick Parse**: Loads your watch history data
-  - 📊 **Quick Analysis**: Runs pattern detection and clustering
+  - 📊 **Quick Analysis**: Counts activity and clusters videos
   - 📈 **View Results**: Shows analysis results and statistics
 
 ## Analysis Tab - Advanced Tools
-- **Purpose**: Detailed analysis tools for understanding YouTube's algorithmic influence
+- **Purpose**: Tools that describe the viewing recorded in your watch history
 
-### Pattern Detection
-- 🎯 **Detect Patterns**: Identifies algorithmic manipulation in recommendations
+### Counts and Groups
+- 🔢 **Count Activity**: Counts repeats, rapid starts, sessions and viewing times
 - 🔄 **Cluster Videos**: Groups similar videos to find patterns
 
 ### Content Analysis
-- 📉 **Analyze Suppression**: Detects if certain content types are being suppressed
+- 📉 **Compare Activity**: Compares recorded viewing in the last two 30-day periods
 - 📊 **Trend Analysis**: Shows how viewing patterns change over time
 
 ### Advanced Tools
@@ -30,7 +30,6 @@
 - 📋 **Generate Report**: Creates comprehensive HTML report with all findings
 
 ### Analysis Options
-- **Threshold**: Sensitivity for pattern detection (0.1 = sensitive, 1.0 = strict)
 - **Format**: Output format for exported data (json, csv, yaml, excel)
 
 ## Results Tab - View Your Data
@@ -46,9 +45,6 @@
 
 ### Export Settings
 - **Default Format**: Choose default export format (json, csv, yaml, excel)
-
-### Analysis Settings
-- **Analysis Threshold**: Default sensitivity for pattern detection
 
 ## Key Features
 - **Real-time Notifications**: Status updates appear in the top-right corner

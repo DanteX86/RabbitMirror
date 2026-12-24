@@ -1,5 +1,6 @@
 import pytest
 
+from rabbitmirror.activity_change import ActivityChange
 from rabbitmirror.dashboard_generator import DashboardGenerator
 
 
@@ -31,8 +32,8 @@ def test_data():
             "cluster_labels": [0, 1, 0],
             "features": [[1.0, 2.0], [1.5, 1.8], [0.9, 2.1]],
         },
-        "suppression_results": {"suppression_scores": [0.5, 0.3, 0.7]},
-        "patterns": {"pattern_scores": [0.8, 0.6, 0.9]},
+        "activity_change": ActivityChange().compare([]),
+        "activity_counts": {"records_by_hour": [1] * 24},
     }
 
 
@@ -123,39 +124,50 @@ class TestDashboardGenerator:
             content = f.read()
         assert "Video Clustering Analysis" in content
 
-    def test_suppression_dashboard_generation(self, tmp_path):
-        """Test suppression analysis dashboard generation."""
+    def test_activity_change_dashboard_charts_real_output(self, tmp_path):
+        """The chart must show values the analysis actually produces."""
+        entries = [
+            {"timestamp": f"2026-{month:02d}-15T12:00:00", "channel": channel}
+            for month, channel in [
+                (1, "Old"),
+                (2, "ChannelBefore"),
+                (3, "ChannelAfter"),
+            ]
+        ]
+        result = ActivityChange(28).compare(entries)
+        assert result["status"] == "compared"
+
+        files = DashboardGenerator().generate_dashboard(
+            {"activity_change": result}, tmp_path / "change"
+        )
+
+        content = files["activity_change_dashboard"].read_text(encoding="utf-8")
+        assert "ChannelBefore" in content and "ChannelAfter" in content
+        assert "not evidence of suppression" in content
+
+    def test_activity_change_dashboard_explains_missing_comparison(self, tmp_path):
+        """An unsupported comparison is stated instead of drawn as an empty chart."""
+        files = DashboardGenerator().generate_dashboard(
+            {"activity_change": ActivityChange().compare([])}, tmp_path / "change"
+        )
+        content = files["activity_change_dashboard"].read_text(encoding="utf-8")
+        assert "No channel comparison available (no_entries)" in content
+
+    def test_activity_counts_dashboard_generation(self, tmp_path):
+        """Test views-by-hour dashboard generation."""
         dashboard = DashboardGenerator()
-        suppression_data = {
-            "suppression_results": {"suppression_scores": [0.1, 0.3, 0.5, 0.7, 0.9]}
-        }
-        output_dir = tmp_path / "suppression_test"
+        counts_data = {"activity_counts": {"records_by_hour": list(range(24))}}
+        output_dir = tmp_path / "counts_test"
 
-        generated_files = dashboard.generate_dashboard(suppression_data, output_dir)
+        generated_files = dashboard.generate_dashboard(counts_data, output_dir)
 
-        assert "suppression_dashboard" in generated_files
-        assert generated_files["suppression_dashboard"].exists()
+        assert "activity_counts_dashboard" in generated_files
+        assert generated_files["activity_counts_dashboard"].exists()
 
         # Verify file content
-        with open(generated_files["suppression_dashboard"], "r") as f:
+        with open(generated_files["activity_counts_dashboard"], "r") as f:
             content = f.read()
-        assert "Content Suppression Analysis" in content
-
-    def test_pattern_dashboard_generation(self, tmp_path):
-        """Test pattern analysis dashboard generation."""
-        dashboard = DashboardGenerator()
-        pattern_data = {"patterns": {"pattern_scores": [0.2, 0.4, 0.6, 0.8]}}
-        output_dir = tmp_path / "pattern_test"
-
-        generated_files = dashboard.generate_dashboard(pattern_data, output_dir)
-
-        assert "pattern_dashboard" in generated_files
-        assert generated_files["pattern_dashboard"].exists()
-
-        # Verify file content
-        with open(generated_files["pattern_dashboard"], "r") as f:
-            content = f.read()
-        assert "Adversarial Pattern Analysis" in content
+        assert "Recorded Views by Hour of Day" in content
 
     def test_index_dashboard_generation(self, test_data, tmp_path):
         """Test index dashboard generation when multiple components exist."""

@@ -1,456 +1,386 @@
-"""Integration tests for database and persistence components."""
+"""Integration tests for RabbitMirror's SQLAlchemy persistence APIs."""
 
-# flake8: noqa
-import json
-import os
-import tempfile
-from pathlib import Path
-from unittest.mock import MagicMock, patch
+from concurrent.futures import ThreadPoolExecutor
+from datetime import datetime, timedelta, timezone
+from threading import Barrier
+from unittest.mock import patch
 
 import pytest
+from redis.exceptions import RedisError
+from sqlalchemy import inspect, select, text
+from sqlalchemy.exc import IntegrityError
+from sqlalchemy.pool import StaticPool
 
-try:
-    from rabbitmirror.database.cache import CacheManager
-    from rabbitmirror.database.models import *
-    from rabbitmirror.database.retention import RetentionManager
-    from rabbitmirror.database.session import DatabaseSession
-
-    DATABASE_AVAILABLE = True
-except ImportError:
-    DATABASE_AVAILABLE = False
-
-from rabbitmirror.config_manager import ConfigManager
-
-
-@pytest.mark.skipif(
-    not DATABASE_AVAILABLE, reason="Database dependencies not available"
+from rabbitmirror.database import session as database
+from rabbitmirror.database.cache import CacheManager
+from rabbitmirror.database.config import DatabaseConfig
+from rabbitmirror.database.models import (
+    AnalysisResult,
+    CacheEntry,
+    DataRetentionPolicy,
+    YouTubeAnalysis,
 )
-class TestDatabaseIntegration:
-    """Test database and persistence integration."""
+from rabbitmirror.database.retention import RetentionManager
+from rabbitmirror.database.session import (
+    DatabaseHealthCheck,
+    cleanup_database,
+    db_session,
+    db_transaction,
+    get_db_session,
+    get_engine,
+    init_database,
+    reset_database,
+)
+from rabbitmirror.exceptions import DatabaseError
 
-    @pytest.fixture
-    def temp_db_path(self, tmp_path):
-        """Create temporary database path."""
-        return tmp_path / "test_rabbitmirror.db"
 
-    @pytest.fixture
-    def db_session(self, temp_db_path):
-        """Create database session for testing."""
-        session = DatabaseSession(str(temp_db_path))
-        session.initialize()
-        yield session
-        session.close()
+@pytest.fixture(autouse=True)
+def isolated_database_state(monkeypatch):
+    """Do not dispose, reset, or reuse a database initialized by other code."""
+    monkeypatch.setattr(database, "_engine", None)
+    monkeypatch.setattr(database, "_session_factory", None)
+    try:
+        yield
+    finally:
+        cleanup_database()
 
-    @pytest.fixture
-    def sample_analysis_data(self):
-        """Sample analysis data for database testing."""
-        return {
-            "filename": "test_history.html",
-            "total_videos": 100,
-            "analysis_results": {
-                "trends": {"trend1": "value1", "trend2": "value2"},
-                "clusters": {"cluster1": [1, 2, 3], "cluster2": [4, 5, 6]},
-                "patterns": {"pattern1": 0.75, "pattern2": 0.85},
-            },
-            "metadata": {
-                "processing_time": 5.23,
-                "memory_usage": 1024000,
-                "timestamp": "2023-12-15T14:30:45",
-            },
-        }
 
-    def test_database_initialization(self, temp_db_path):
-        """Test database initialization and schema creation."""
-        session = DatabaseSession(str(temp_db_path))
-        session.initialize()
+@pytest.fixture
+def db_config(tmp_path):
+    """Every test gets its own file; never use the ambient database URL."""
+    return DatabaseConfig(database_url=f"sqlite:///{tmp_path / 'rabbitmirror.db'}")
 
-        # Verify database file was created
-        assert temp_db_path.exists()
 
-        # Verify tables were created
-        conn = sqlite3.connect(str(temp_db_path))
-        cursor = conn.cursor()
+@pytest.fixture
+def initialized_db(db_config):
+    init_database(db_config)
+    return db_config
 
-        # Check if tables exist
-        cursor.execute("SELECT name FROM sqlite_master WHERE type='table'")
-        tables = [row[0] for row in cursor.fetchall()]
 
-        # Should have at least some core tables
-        expected_tables = ["analysis_results", "processing_metadata", "user_sessions"]
-        for table in expected_tables:
-            assert any(table in existing_table for existing_table in tables)
-
-        conn.close()
-        session.close()
-
-    def test_analysis_data_persistence(self, db_session, sample_analysis_data):
-        """Test saving and retrieving analysis data."""
-        # Save analysis data
-        analysis_id = db_session.save_analysis_result(
-            filename=sample_analysis_data["filename"],
-            total_videos=sample_analysis_data["total_videos"],
-            results=sample_analysis_data["analysis_results"],
-            metadata=sample_analysis_data["metadata"],
-        )
-
-        assert analysis_id is not None
-
-        # Retrieve analysis data
-        retrieved_data = db_session.get_analysis_result(analysis_id)
-
-        assert retrieved_data is not None
-        assert retrieved_data["filename"] == sample_analysis_data["filename"]
-        assert retrieved_data["total_videos"] == sample_analysis_data["total_videos"]
-
-    def test_cache_integration(self, temp_db_path):
-        """Test cache manager integration with database."""
-        cache_manager = CacheManager(str(temp_db_path))
-
-        # Test cache operations
-        test_key = "analysis_cache_test"
-        test_data = {"result": "cached_value", "timestamp": "2023-12-15T14:30:45"}
-
-        # Store in cache
-        cache_manager.set(test_key, test_data, ttl=3600)
-
-        # Retrieve from cache
-        cached_data = cache_manager.get(test_key)
-
-        assert cached_data is not None
-        assert cached_data["result"] == test_data["result"]
-
-    def test_retention_manager_integration(self, db_session, sample_analysis_data):
-        """Test retention manager integration."""
-        retention_manager = RetentionManager(db_session)
-
-        # Save multiple analysis results with different timestamps
-        analysis_ids = []
-        for i in range(5):
-            data = sample_analysis_data.copy()
-            data["filename"] = f"test_history_{i}.html"
-            data["metadata"]["timestamp"] = f"2023-12-{10 + i:02d}T14:30:45"
-
-            analysis_id = db_session.save_analysis_result(
-                filename=data["filename"],
-                total_videos=data["total_videos"],
-                results=data["analysis_results"],
-                metadata=data["metadata"],
-            )
-            analysis_ids.append(analysis_id)
-
-        # Test retention cleanup
-        retention_days = 3
-        cleaned_count = retention_manager.cleanup_old_data(retention_days)
-
-        # Should clean up some old data
-        assert cleaned_count >= 0
-
-    def test_concurrent_database_access(self, temp_db_path, sample_analysis_data):
-        """Test concurrent database access."""
-        import threading
-        import time
-
-        results = []
-        errors = []
-
-        def database_operation(thread_id):
-            try:
-                session = DatabaseSession(str(temp_db_path))
-                session.initialize()
-
-                # Perform database operations
-                data = sample_analysis_data.copy()
-                data["filename"] = f"concurrent_test_{thread_id}.html"
-
-                analysis_id = session.save_analysis_result(
-                    filename=data["filename"],
-                    total_videos=data["total_videos"],
-                    results=data["analysis_results"],
-                    metadata=data["metadata"],
-                )
-
-                # Retrieve the data
-                retrieved = session.get_analysis_result(analysis_id)
-                results.append((thread_id, analysis_id, retrieved))
-
-                session.close()
-
-            except Exception as e:
-                errors.append(f"Thread {thread_id} error: {e}")
-
-        # Create multiple threads for concurrent access
-        threads = []
-        for i in range(5):
-            thread = threading.Thread(target=database_operation, args=(i,))
-            threads.append(thread)
-            thread.start()
-
-        # Wait for all threads to complete
-        for thread in threads:
-            thread.join()
-
-        # Check results
-        assert len(errors) == 0, f"Errors occurred: {errors}"
-        assert len(results) == 5
-
-        # Verify all operations succeeded
-        for thread_id, analysis_id, retrieved in results:
-            assert analysis_id is not None
-            assert retrieved is not None
-            assert f"concurrent_test_{thread_id}.html" in retrieved["filename"]
-
-    def test_database_transaction_integrity(self, db_session, sample_analysis_data):
-        """Test database transaction integrity."""
-        # Test successful transaction
-        try:
-            db_session.begin_transaction()
-
-            analysis_id = db_session.save_analysis_result(
-                filename=sample_analysis_data["filename"],
-                total_videos=sample_analysis_data["total_videos"],
-                results=sample_analysis_data["analysis_results"],
-                metadata=sample_analysis_data["metadata"],
-            )
-
-            db_session.commit_transaction()
-
-            # Verify data was saved
-            retrieved = db_session.get_analysis_result(analysis_id)
-            assert retrieved is not None
-
-        except Exception as e:
-            db_session.rollback_transaction()
-            pytest.fail(f"Transaction failed: {e}")
-
-    def test_database_backup_and_restore(
-        self, temp_db_path, db_session, sample_analysis_data
+@pytest.fixture
+def cache(initialized_db):
+    """Exercise the real database fallback without contacting Redis."""
+    with patch(
+        "rabbitmirror.database.cache.redis.from_url",
+        side_effect=RedisError("Redis unavailable in this integration test"),
     ):
-        """Test database backup and restore functionality."""
-        # Save some data
-        analysis_id = db_session.save_analysis_result(
-            filename=sample_analysis_data["filename"],
-            total_videos=sample_analysis_data["total_videos"],
-            results=sample_analysis_data["analysis_results"],
-            metadata=sample_analysis_data["metadata"],
+        manager = CacheManager(initialized_db)
+        assert manager.redis_available is False
+        yield manager
+
+
+@pytest.fixture
+def sample_analysis_data():
+    return {
+        "filename": "test_history.html",
+        "analysis_type": "cluster",
+        "status": "completed",
+        "data_points": 100,
+        "processing_time": 5230,
+        "results": {
+            "trends": {"trend1": "value1", "trend2": "value2"},
+            "clusters": {"cluster1": [1, 2, 3], "cluster2": [4, 5, 6]},
+            "patterns": {"pattern1": 0.75, "pattern2": 0.85},
+        },
+        "analysis_metadata": {
+            "memory_usage": 1024000,
+            "timestamp": "2023-12-15T14:30:45",
+        },
+    }
+
+
+EXPECTED_TABLES = {
+    "youtube_analyses",
+    "analysis_results",
+    "cache_entries",
+    "data_retention_policies",
+    "sessions",
+    "audit_logs",
+}
+
+
+def save_analysis(fields):
+    """Persist through the supported ORM and return the generated UUID."""
+    with db_session() as session:
+        record = YouTubeAnalysis(**fields)
+        session.add(record)
+        session.flush()
+        return record.id
+
+
+@pytest.mark.integration
+@pytest.mark.database
+class TestDatabaseIntegration:
+    def test_database_initialization(self, initialized_db, tmp_path):
+        assert (tmp_path / "rabbitmirror.db").is_file()
+        engine = get_engine()
+        assert set(inspect(engine).get_table_names()) == EXPECTED_TABLES
+        assert DatabaseHealthCheck.check_connection() is True
+
+    def test_analysis_data_persistence(self, initialized_db, sample_analysis_data):
+        analysis_id = save_analysis(sample_analysis_data)
+        # A new session must load the committed data from storage.
+        with db_session() as session:
+            record = session.get(YouTubeAnalysis, analysis_id)
+            assert record is not None
+            for field, expected in sample_analysis_data.items():
+                assert getattr(record, field) == expected
+            assert record.get_results() == sample_analysis_data["results"]
+            assert record.created_at is not None
+
+    def test_cache_integration(self, cache):
+        value = {"result": [1, 2], "valid": True}
+        assert cache.set("analysis", value, ttl=3600, namespace="lab")
+        assert cache.set("analysis", {"other": True}, namespace="other")
+        assert cache.exists("analysis", namespace="lab")
+        assert cache.get("analysis", namespace="lab") == value
+
+        with db_session() as session:
+            entry = session.scalars(
+                select(CacheEntry).where(CacheEntry.namespace == "lab")
+            ).one()
+            assert entry.data_type == "json"
+            assert entry.ttl == 3600
+            assert entry.hit_count == 1
+
+        assert cache.set("analysis", {"updated": True}, namespace="lab")
+        assert cache.get("analysis", namespace="lab") == {"updated": True}
+        assert cache.clear_namespace("lab") == 1
+        assert not cache.exists("analysis", namespace="lab")
+        assert cache.get("analysis", namespace="other") == {"other": True}
+        assert cache.delete("analysis", namespace="other")
+        assert cache.get_stats()["database_entries"] == 0
+
+    def test_retention_manager_integration(self, initialized_db, sample_analysis_data):
+        now = datetime.now(timezone.utc)
+        # The current retention policy targets AnalysisResult, not YouTubeAnalysis.
+        with db_session() as session:
+            session.add_all(
+                [
+                    AnalysisResult(
+                        analysis_type="cluster",
+                        results={"label": label},
+                        expires_at=expiry,
+                    )
+                    for label, expiry in [
+                        ("old", now - timedelta(days=60)),
+                        ("recent_expiry", now - timedelta(days=1)),
+                        ("future", now + timedelta(days=1)),
+                        ("no_expiry", None),
+                    ]
+                ]
+            )
+        unrelated_id = save_analysis(
+            dict(sample_analysis_data, expires_at=now - timedelta(days=60))
         )
 
-        # Create backup
-        backup_path = temp_db_path.parent / "backup_test.db"
+        RetentionManager().create_default_policies()
+        RetentionManager().create_default_policies()
+        # Policies are loaded at construction; reload after creating defaults.
+        manager = RetentionManager()
+        with db_session() as session:
+            assert session.query(DataRetentionPolicy).count() == 4
+        assert manager.get_retention_stats()["analysis_results"] == {
+            "total": 4,
+            "expired": 2,
+            "active": 2,
+        }
+        assert manager.run_cleanup("analysis_results_cleanup") == {
+            "analysis_results_cleanup": 1
+        }
+        with db_session() as session:
+            remaining = session.scalars(select(AnalysisResult)).all()
+            assert {row.results["label"] for row in remaining} == {
+                "recent_expiry",
+                "future",
+                "no_expiry",
+            }
+            assert session.get(YouTubeAnalysis, unrelated_id) is not None
 
-        if hasattr(db_session, "create_backup"):
-            db_session.create_backup(str(backup_path))
-            assert backup_path.exists()
+    def test_concurrent_database_reads(self, initialized_db, sample_analysis_data):
+        # SQLite uses StaticPool (one shared DBAPI connection). Exercise
+        # independent read sessions across threads, not simultaneous writes.
+        ids = [
+            save_analysis(dict(sample_analysis_data, filename=f"concurrent_{i}.html"))
+            for i in range(5)
+        ]
+        barrier = Barrier(len(ids))
 
-            # Verify backup contains data
-            backup_session = DatabaseSession(str(backup_path))
-            backup_session.initialize()
+        def read_analysis(analysis_id):
+            with db_session() as session:
+                barrier.wait(timeout=10)
+                return session.get(YouTubeAnalysis, analysis_id).filename
 
-            retrieved_from_backup = backup_session.get_analysis_result(analysis_id)
-            assert retrieved_from_backup is not None
+        with ThreadPoolExecutor(max_workers=len(ids)) as executor:
+            names = list(executor.map(read_analysis, ids))
+        assert names == [f"concurrent_{i}.html" for i in range(5)]
 
-            backup_session.close()
+    def test_database_transaction_integrity(self, initialized_db, sample_analysis_data):
+        # Both public context managers should commit and roll back real writes.
+        for context in (db_session, db_transaction):
+            with context() as session:
+                record = YouTubeAnalysis(**sample_analysis_data)
+                session.add(record)
+                session.flush()
+                committed_id = record.id
+            with db_session() as session:
+                assert session.get(YouTubeAnalysis, committed_id) is not None
 
-    def test_database_schema_migration(self, temp_db_path):
-        """Test database schema migration functionality."""
-        # Create database with initial schema
-        session = DatabaseSession(str(temp_db_path))
-        session.initialize()
+            with pytest.raises(RuntimeError, match="abort transaction"):
+                with context() as session:
+                    record = YouTubeAnalysis(**sample_analysis_data)
+                    session.add(record)
+                    session.flush()
+                    rolled_back_id = record.id
+                    raise RuntimeError("abort transaction")
+            with db_session() as session:
+                assert session.get(YouTubeAnalysis, rolled_back_id) is None
+                assert session.get(YouTubeAnalysis, committed_id) is not None
 
-        # Test schema version tracking
-        if hasattr(session, "get_schema_version"):
-            initial_version = session.get_schema_version()
-            assert initial_version is not None
+        # A real constraint violation during commit also leaves the API usable.
+        with pytest.raises(IntegrityError):
+            with db_session() as session:
+                session.add(YouTubeAnalysis(analysis_type="cluster"))
+        with db_session() as session:
+            assert session.query(YouTubeAnalysis).count() == 2
 
-            # Test migration
-            if hasattr(session, "migrate_schema"):
-                session.migrate_schema()
+    def test_database_reopen_preserves_data(self, initialized_db, sample_analysis_data):
+        # Reopening is supported; no RabbitMirror backup/restore API exists.
+        analysis_id = save_analysis(sample_analysis_data)
+        cleanup_database()
+        init_database(initialized_db)
+        with db_session() as session:
+            record = session.get(YouTubeAnalysis, analysis_id)
+            assert record is not None
+            assert record.get_results() == sample_analysis_data["results"]
 
-                # Verify migration completed
-                new_version = session.get_schema_version()
-                assert new_version >= initial_version
+    def test_schema_initialization_is_idempotent(
+        self, initialized_db, sample_analysis_data
+    ):
+        # create_all is schema initialization, not an Alembic migration.
+        analysis_id = save_analysis(sample_analysis_data)
+        cleanup_database()
+        init_database(initialized_db)
+        assert set(inspect(get_engine()).get_table_names()) == EXPECTED_TABLES
+        with db_session() as session:
+            assert session.query(YouTubeAnalysis).count() == 1
+            assert session.get(YouTubeAnalysis, analysis_id) is not None
 
-        session.close()
-
-    def test_database_performance_with_large_data(self, db_session):
-        """Test database performance with large datasets."""
-        import time
-
-        # Generate large dataset
+    def test_database_large_payload_round_trip(
+        self, initialized_db, sample_analysis_data
+    ):
+        # Verify complete persistence, without environment-dependent timing limits.
         large_results = {
             "trends": {f"trend_{i}": f"value_{i}" for i in range(1000)},
             "clusters": {f"cluster_{i}": list(range(i, i + 10)) for i in range(100)},
             "patterns": {f"pattern_{i}": 0.5 + (i % 100) / 200 for i in range(500)},
         }
-
-        metadata = {
-            "processing_time": 15.67,
-            "memory_usage": 10240000,
-            "timestamp": "2023-12-15T14:30:45",
-        }
-
-        start_time = time.time()
-
-        # Save large data
-        analysis_id = db_session.save_analysis_result(
-            filename="large_test.html",
-            total_videos=10000,
-            results=large_results,
-            metadata=metadata,
+        analysis_id = save_analysis(
+            dict(sample_analysis_data, results=large_results, data_points=10000)
         )
+        with db_session() as session:
+            record = session.get(YouTubeAnalysis, analysis_id)
+            assert record.data_points == 10000
+            assert record.get_results() == large_results
 
-        save_time = time.time() - start_time
+    def test_database_error_handling(self, db_config, tmp_path):
+        corrupted = tmp_path / "corrupted.db"
+        corrupted.write_bytes(b"not a SQLite database" * 100)
+        with pytest.raises(DatabaseError) as error:
+            init_database(DatabaseConfig(database_url=f"sqlite:///{corrupted}"))
+        assert error.value.error_code == "DATABASE_INIT_FAILED"
+        assert DatabaseHealthCheck.check_connection() is False
 
-        # Retrieve large data
-        start_time = time.time()
-        retrieved = db_session.get_analysis_result(analysis_id)
-        retrieve_time = time.time() - start_time
+        cleanup_database()
+        init_database(db_config)
+        assert DatabaseHealthCheck.check_connection() is True
 
-        # Performance assertions
-        assert save_time < 5.0  # Should save within 5 seconds
-        assert retrieve_time < 2.0  # Should retrieve within 2 seconds
-        assert retrieved is not None
-        assert len(retrieved["results"]["trends"]) == 1000
+    def test_config_database_integration(self, db_config, monkeypatch):
+        # DatabaseConfig, not ConfigManager, controls the database session API.
+        monkeypatch.setenv("DATABASE_URL", db_config.database_url)
+        monkeypatch.setenv("CACHE_TTL", "120")
+        monkeypatch.setenv("DATABASE_POOL_SIZE", "3")
+        # Remove unrelated settings inherited from a developer's environment.
+        for name in (
+            "DATABASE_ECHO",
+            "DATABASE_MAX_OVERFLOW",
+            "DATABASE_POOL_TIMEOUT",
+            "DATABASE_POOL_RECYCLE",
+            "SESSION_LIFETIME",
+            "CLEANUP_INTERVAL",
+        ):
+            monkeypatch.delenv(name, raising=False)
+        config = DatabaseConfig.from_environment()
+        assert config.cache_ttl == 120
+        assert config.pool_size == 3
+        init_database(config)
+        assert str(get_engine().url) == db_config.database_url
+        assert DatabaseHealthCheck.check_connection() is True
 
-    def test_database_error_handling(self, temp_db_path):
-        """Test database error handling and recovery."""
-        session = DatabaseSession(str(temp_db_path))
-
-        # Test handling of corrupted database
-        with patch("sqlite3.connect") as mock_connect:
-            mock_connect.side_effect = sqlite3.Error("Database is locked")
-
-            with pytest.raises(Exception):
-                session.initialize()
-
-        # Test recovery after error
-        session = DatabaseSession(str(temp_db_path))
-        session.initialize()
-        assert session is not None
-        session.close()
-
-    def test_config_database_integration(self, tmp_path):
-        """Test configuration manager database integration."""
-        config_file = tmp_path / "config.json"
-        db_path = tmp_path / "config_test.db"
-
-        config_manager = ConfigManager(str(config_file))
-        db_session = DatabaseSession(str(db_path))
-        db_session.initialize()
-
-        # Test saving config to database
-        config_manager.set("database.path", str(db_path))
-        config_manager.set("database.retention_days", 30)
-        config_manager.set("cache.ttl", 3600)
-
-        # Save configuration
-        config_data = config_manager.get_all()
-
-        if hasattr(db_session, "save_configuration"):
-            config_id = db_session.save_configuration(config_data)
-            assert config_id is not None
-
-            # Retrieve configuration
-            retrieved_config = db_session.get_configuration(config_id)
-            assert retrieved_config is not None
-            assert retrieved_config["database.path"] == str(db_path)
-
-        db_session.close()
-
-    def test_database_indexing_and_queries(self, db_session, sample_analysis_data):
-        """Test database indexing and query performance."""
-        # Save multiple analysis results
-        analysis_ids = []
+    def test_database_indexing_and_queries(self, initialized_db, sample_analysis_data):
         for i in range(10):
-            data = sample_analysis_data.copy()
-            data["filename"] = f"query_test_{i}.html"
-            data["total_videos"] = 100 + i * 10
-            data["metadata"]["timestamp"] = f"2023-12-{15 + (i % 10):02d}T14:30:45"
-
-            analysis_id = db_session.save_analysis_result(
-                filename=data["filename"],
-                total_videos=data["total_videos"],
-                results=data["analysis_results"],
-                metadata=data["metadata"],
+            save_analysis(
+                dict(
+                    sample_analysis_data,
+                    filename=f"query_{i}.html",
+                    data_points=100 + i * 10,
+                    created_at=datetime(2023, 12, 15 + i, tzinfo=timezone.utc),
+                )
             )
-            analysis_ids.append(analysis_id)
-
-        # Test queries
-        if hasattr(db_session, "query_by_date_range"):
-            results = db_session.query_by_date_range(
-                start_date="2023-12-15", end_date="2023-12-25"
+        indexes = inspect(get_engine()).get_indexes("youtube_analyses")
+        assert ["filename"] in [index["column_names"] for index in indexes]
+        assert ["created_at"] in [index["column_names"] for index in indexes]
+        with db_session() as session:
+            statement = (
+                select(YouTubeAnalysis.filename)
+                .where(
+                    YouTubeAnalysis.created_at >= datetime(2023, 12, 17),
+                    YouTubeAnalysis.created_at < datetime(2023, 12, 23),
+                    YouTubeAnalysis.data_points >= 150,
+                )
+                .order_by(YouTubeAnalysis.created_at)
             )
-            assert len(results) > 0
+            assert session.scalars(statement).all() == [
+                "query_5.html",
+                "query_6.html",
+                "query_7.html",
+            ]
 
-        if hasattr(db_session, "query_by_video_count"):
-            results = db_session.query_by_video_count(min_videos=150)
-            assert len(results) > 0
+    def test_database_reset_and_maintenance(self, initialized_db, sample_analysis_data):
+        analysis_id = save_analysis(sample_analysis_data)
+        RetentionManager().create_default_policies()
+        reset_database()  # The fixture guarantees this is a disposable database.
+        assert set(inspect(get_engine()).get_table_names()) == EXPECTED_TABLES
+        with db_session() as session:
+            assert session.get(YouTubeAnalysis, analysis_id) is None
+            assert session.query(DataRetentionPolicy).count() == 0
+            assert session.execute(text("PRAGMA integrity_check")).scalar_one() == "ok"
+        assert save_analysis(sample_analysis_data) != analysis_id
 
-    def test_database_cleanup_and_maintenance(self, db_session, sample_analysis_data):
-        """Test database cleanup and maintenance operations."""
-        # Add test data
-        analysis_ids = []
-        for i in range(5):
-            data = sample_analysis_data.copy()
-            data["filename"] = f"cleanup_test_{i}.html"
+    def test_database_session_lifecycle(self, initialized_db):
+        engine = get_engine()
+        assert isinstance(engine.pool, StaticPool)
+        with get_db_session() as first, get_db_session() as second:
+            assert first is not second
+            assert first.get_bind() is second.get_bind() is engine
+            assert first.execute(text("SELECT 1")).scalar_one() == 1
+            assert second.execute(text("SELECT 1")).scalar_one() == 1
 
-            analysis_id = db_session.save_analysis_result(
-                filename=data["filename"],
-                total_videos=data["total_videos"],
-                results=data["analysis_results"],
-                metadata=data["metadata"],
-            )
-            analysis_ids.append(analysis_id)
+        cleanup_database()
+        assert get_engine() is None
+        with pytest.raises(DatabaseError) as error:
+            get_db_session()
+        assert error.value.error_code == "DATABASE_NOT_INITIALIZED"
 
-        # Test cleanup operations
-        if hasattr(db_session, "vacuum_database"):
-            db_session.vacuum_database()
-
-        if hasattr(db_session, "analyze_database"):
-            db_session.analyze_database()
-
-        if hasattr(db_session, "check_integrity"):
-            integrity_ok = db_session.check_integrity()
-            assert integrity_ok
-
-    def test_database_connection_pooling(self, temp_db_path):
-        """Test database connection pooling functionality."""
-        # Create multiple sessions
-        sessions = []
-        for i in range(5):
-            session = DatabaseSession(str(temp_db_path))
-            session.initialize()
-            sessions.append(session)
-
-        # All sessions should be functional
-        for i, session in enumerate(sessions):
-            # Test basic operation
-            if hasattr(session, "test_connection"):
-                assert session.test_connection()
-
-        # Close all sessions
-        for session in sessions:
-            session.close()
-
-    def test_database_encryption_support(self, temp_db_path):
-        """Test database encryption support if available."""
-        # This test checks if encryption is supported
-        # Implementation depends on database backend
-
-        session = DatabaseSession(str(temp_db_path))
-
-        # Test with encryption key if supported
-        if hasattr(session, "set_encryption_key"):
-            encryption_key = "test_encryption_key_123456789"
-            session.set_encryption_key(encryption_key)
-
-        session.initialize()
-
-        # Test that data can be saved and retrieved with encryption
-        test_data = {"encrypted_test": "sensitive_data"}
-
-        if hasattr(session, "save_encrypted_data"):
-            data_id = session.save_encrypted_data(test_data)
-            retrieved = session.get_encrypted_data(data_id)
-            assert retrieved["encrypted_test"] == "sensitive_data"
-
-        session.close()
+    def test_cache_expiration_and_invalid_payload(self, cache):
+        # Tests real cache expiry/JSON handling, not unsupported encryption.
+        assert cache.set("active", {"kept": True})
+        assert not cache.set("active", object())
+        assert cache.set("expired-read", {"stale": True}, ttl=-60)
+        assert cache.set("expired-cleanup", {"stale": True}, ttl=-60)
+        assert cache.get("expired-read") is None
+        assert cache.cleanup_expired() == 1
+        assert not cache.exists("expired-cleanup")
+        assert cache.get("active") == {"kept": True}
+        with db_session() as session:
+            assert session.scalars(select(CacheEntry.cache_key)).all() == ["active"]

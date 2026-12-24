@@ -11,7 +11,7 @@ This guide provides comprehensive strategies for optimizing RabbitMirror's perfo
 RabbitMirror performance is measured across several dimensions:
 
 - **Parse Time**: Time to extract data from HTML files
-- **Analysis Time**: Time for clustering, pattern detection, and trend analysis
+- **Analysis Time**: Time for clustering, activity counts, and trend analysis
 - **Memory Usage**: RAM consumption during processing
 - **Disk I/O**: Read/write operations for data and results
 - **CPU Utilization**: Processor usage across cores
@@ -127,7 +127,7 @@ rabbitmirror config set clustering_batch_size 1000
 # Multi-stage processing pipeline
 rabbitmirror process parse history.html --streaming --output data.json
 rabbitmirror analyze cluster data.json --parallel --output clusters.json
-rabbitmirror analyze detect-patterns data.json --async --output patterns.json
+rabbitmirror analyze activity-counts history.html --output activity-counts.json
 ```
 
 ## CPU Optimization
@@ -148,10 +148,6 @@ rabbitmirror config set max_workers $(($(nproc) - 1))
 # Clustering optimization
 rabbitmirror config set clustering_n_jobs -1  # Use all available cores
 rabbitmirror config set feature_extraction_parallel true
-
-# Pattern detection optimization
-rabbitmirror config set pattern_detection_parallel true
-rabbitmirror config set pattern_detection_batch_size 100
 ```
 
 ### CPU Architecture Considerations

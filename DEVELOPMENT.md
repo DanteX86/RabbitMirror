@@ -66,10 +66,10 @@ rabbitmirror/
 │   ├── cli.py             # Command-line interface
 │   ├── parser.py          # HTML parsing logic
 │   ├── cluster_engine.py  # Video clustering
-│   ├── adversarial_profiler.py  # Pattern detection
+│   ├── activity_counts.py       # Plain activity counts
 │   ├── profile_simulator.py     # Profile simulation
 │   ├── export_formatter.py      # Data export
-│   ├── suppression_index.py     # Content suppression analysis
+│   ├── activity_change.py       # Recorded activity comparison
 │   ├── qr_generator.py          # QR code generation
 │   ├── report_generator.py      # Report generation
 │   └── symbolic_logger.py       # Logging utilities
@@ -148,6 +148,30 @@ pip install -e .
 pip install -e ".[dev]"
 ```
 
+### Pinned Dependency Versions
+
+`requirements-lock.txt` pins every direct and transitive dependency for the
+Python 3.11 environment used by CI. `requirements.txt`, `requirements-dev.txt`
+and `pyproject.toml` keep the minimum supported versions, so the published
+package stays installable alongside other tools.
+
+```bash
+# Reproduce the CI environment on Python 3.11
+pip install -c requirements-lock.txt -r requirements-dev.txt
+pip install -c requirements-lock.txt -e .
+
+# Refresh the pins after changing requirements.txt or requirements-dev.txt.
+# Use the Python 3.11 patch release that CI reports (3.11.18 at the time of writing).
+uv pip compile requirements-dev.txt --upgrade --no-emit-package pip \
+  --python-version 3.11.18 --python-platform x86_64-manylinux_2_28 \
+  -o requirements-lock.txt
+```
+
+CI applies the pins only to its Python 3.11 jobs. Jobs on other Python versions
+install the latest compatible releases. Dependabot reads the pinned file to
+raise security alerts and opens a grouped pull request for routine bumps each
+week (see `.github/dependabot.yml`).
+
 ### Building Distribution
 ```bash
 make build
@@ -166,7 +190,7 @@ pip install dist/*.whl
 
 ### GitHub Actions
 The project includes automated CI/CD in `.github/workflows/ci.yml`:
-- **Multi-version testing**: Python 3.11, 3.12
+- **Multi-version testing**: Python 3.11 to 3.15
 - **Code quality checks**: Linting, formatting, security
 - **Test execution**: Full test suite with coverage
 - **Build verification**: Package building

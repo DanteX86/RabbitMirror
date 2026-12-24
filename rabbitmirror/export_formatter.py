@@ -1,6 +1,8 @@
+import hashlib
+import io
 import json
 from pathlib import Path
-from typing import Any, Dict, List, Union
+from typing import Any, Dict, List, Optional, Union
 
 import pandas as pd
 import yaml
@@ -32,11 +34,14 @@ class ExportFormatter:
         timeout_seconds=30.0,
     )
     @monitor_errors
-    def load_data(self, file_path: Union[str, Path]) -> Dict[str, Any]:
+    def load_data(
+        self, file_path: Union[str, Path], *, expected_sha256: Optional[str] = None
+    ) -> Dict[str, Any]:
         """Load data from a file based on its extension.
 
         Args:
             file_path: Path to the file to load
+            expected_sha256: When supplied, verify and parse the same byte snapshot.
 
         Returns:
             Dict containing the loaded data
@@ -58,19 +63,33 @@ class ExportFormatter:
         file_format = file_path.suffix.lower()
 
         try:
+            source: Union[Path, io.BytesIO] = file_path
+            if expected_sha256 is not None:
+                raw = file_path.read_bytes()
+                if hashlib.sha256(raw).hexdigest() != expected_sha256:
+                    raise ValueError("Companion does not match the selected export")
+                source = io.BytesIO(raw)
+
             if file_format == ".json":
+                if isinstance(source, io.BytesIO):
+                    return json.load(source)
                 with open(file_path, "r", encoding="utf-8") as f:
                     return json.load(f)
 
             elif file_format in [".yaml", ".yml"]:
+                if isinstance(source, io.BytesIO):
+                    return yaml.safe_load(source)
                 with open(file_path, "r", encoding="utf-8") as f:
                     return yaml.safe_load(f)
 
             elif file_format == ".csv":
                 try:
-                    df = pd.read_csv(file_path)
+                    df = pd.read_csv(source)
                     return df.to_dict(orient="dict")
                 except pd.errors.EmptyDataError as exc:
+                    # A verified all-excluded parse produces a headerless CSV.
+                    if expected_sha256 is not None and not raw.strip():
+                        return {}
                     raise InvalidFormatError(
                         f"CSV file is empty: {file_path}",
                         file_path=str(file_path),
@@ -85,7 +104,7 @@ class ExportFormatter:
 
             elif file_format in [".xlsx", ".xls"]:
                 try:
-                    df = pd.read_excel(file_path)
+                    df = pd.read_excel(source)
                     return df.to_dict(orient="dict")
                 except Exception as e:
                     raise InvalidFormatError(

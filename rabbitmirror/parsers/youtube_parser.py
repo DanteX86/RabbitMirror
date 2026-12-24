@@ -1,16 +1,37 @@
 #!/usr/bin/env python3
 
 import importlib
+import os
 import re
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, Dict, List, Optional, Union
+from zoneinfo import ZoneInfo
 
 from ..exceptions import InvalidFormatError
-from .base_parser import BaseParser
+from .base_parser import BaseParser, ParserConfig
 
 if TYPE_CHECKING:  # pragma: no cover
     from bs4 import BeautifulSoup  # noqa: F401
+
+
+TIMEZONE_VARIABLE = "RABBITMIRROR_TIMEZONE"
+
+
+def load_timezone(name: str) -> ZoneInfo:
+    """Return the named zone, or raise ValueError when it is not available."""
+    try:
+        return ZoneInfo(name)
+    except (LookupError, ValueError, OSError) as e:
+        raise ValueError(
+            f"Unknown time zone '{name}'. Use a name such as America/New_York."
+        ) from e
+
+
+def configured_timezone() -> Optional[ZoneInfo]:
+    """Return the viewer's time zone, or None when it is not set."""
+    name = os.getenv(TIMEZONE_VARIABLE)
+    return load_timezone(name) if name else None
 
 
 class YouTubeParser(BaseParser):
@@ -22,7 +43,36 @@ class YouTubeParser(BaseParser):
 
     PLATFORM_NAME = "youtube"
     SUPPORTED_FORMATS = [".html", ".htm"]
-    VERSION = "1.0.1"
+    VERSION = "1.0.3"
+
+    # Each Takeout record has a body cell plus these two side cells, which hold
+    # product and location details rather than viewing records.
+    SIDE_CELL_CLASSES = {"mdl-typography--text-right", "mdl-typography--caption"}
+
+    # Takeout lists viewed community posts and Playables (games) with the videos.
+    NON_VIDEO_URL = re.compile(
+        r"youtube\.com/(?:post/|playables(?:[/?#]|$)|[^?#]+/community(?:[/?#]|$))"
+    )
+    VIDEO_ID = re.compile(
+        r"(?:[?&]v=|youtu\.be/|/(?:watch|shorts|embed|live|v)/)([a-zA-Z0-9_-]{11})"
+    )
+
+    def __init__(self, config: ParserConfig):
+        """Read the viewer's time zone, which Takeout itself does not state."""
+        super().__init__(config)
+        self.local_timezone = configured_timezone()
+
+    def _label_offset(self, label: str, year: int) -> Optional[timedelta]:
+        """Return the offset a label such as EST stands for in the viewer's zone.
+
+        Takeout can print the winter label, and the winter clock, all year. The
+        label is therefore taken literally instead of being matched to the date.
+        """
+        for month in (1, 7):
+            moment = datetime(year, month, 1, tzinfo=self.local_timezone)
+            if self.local_timezone and moment.tzname() == label:
+                return moment.utcoffset()
+        return None
 
     def validate_format(self, file_path: Union[str, Path]) -> bool:
         """
@@ -83,7 +133,7 @@ class YouTubeParser(BaseParser):
             List of raw entry elements
         """
         # YouTube uses div.content-cell for each video entry
-        entries = soup.select("div.content-cell")
+        entries = self.record_cells(soup)
 
         if not entries:
             # Try alternative selectors for different YouTube export formats
@@ -95,6 +145,37 @@ class YouTubeParser(BaseParser):
                     break
 
         return entries
+
+    @classmethod
+    def record_cells(cls, soup: Any) -> List[Any]:
+        """Return the cells that hold viewing records, without their side cells."""
+        return [
+            cell
+            for cell in soup.select("div.content-cell")
+            if not cls.SIDE_CELL_CLASSES.intersection(cell.get("class") or [])
+        ]
+
+    @classmethod
+    def is_video_url(cls, url: str) -> bool:
+        """Return False only for links known not to be videos."""
+        return not cls.NON_VIDEO_URL.search(url)
+
+    @staticmethod
+    def timestamp_text(entry: Any, title_link: Any) -> Optional[str]:
+        """Return the text that should hold a record's event time.
+
+        Takeout writes the time as plain text at the end of the body cell, after
+        the title and channel links. A nested caption element is also accepted.
+        """
+        caption = entry.find("div", class_="mdl-typography--caption")
+        if caption:
+            return str(caption.get_text())
+        trailing = [
+            str(text)
+            for text in title_link.find_next_siblings(string=True)
+            if text.strip()
+        ]
+        return trailing[-1] if trailing else None
 
     def _parse_entry(self, raw_entry: Any) -> Optional[Dict[str, Any]]:
         """
@@ -122,9 +203,9 @@ class YouTubeParser(BaseParser):
             video_id = self._extract_video_id(url)
 
             # Extract timestamp
-            timestamp_element = raw_entry.find("div", class_="mdl-typography--caption")
-            timestamp_raw = timestamp_element.get_text() if timestamp_element else None
-            timestamp_fields = self._timestamp_fields(timestamp_raw)
+            timestamp_fields = self._timestamp_fields(
+                self.timestamp_text(raw_entry, title_link)
+            )
 
             # Extract channel name if available
             channel_name = self._extract_channel_name(raw_entry)
@@ -140,6 +221,9 @@ class YouTubeParser(BaseParser):
                 "entry_type": "watch_history",
                 **timestamp_fields,
             }
+
+            if not self.is_video_url(url):
+                entry["exclusion_reason"] = "not_a_video"
 
             # Add optional fields
             if channel_name:
@@ -167,19 +251,8 @@ class YouTubeParser(BaseParser):
         if not url:
             return None
 
-        # Common YouTube URL patterns
-        patterns = [
-            r"(?:v=|/)([a-zA-Z0-9_-]{11})",  # Standard format
-            r"youtu\.be/([a-zA-Z0-9_-]{11})",  # Short format
-            r"embed/([a-zA-Z0-9_-]{11})",  # Embed format
-        ]
-
-        for pattern in patterns:
-            match = re.search(pattern, url)
-            if match:
-                return match.group(1)
-
-        return None
+        match = self.VIDEO_ID.search(url)
+        return match.group(1) if match else None
 
     def _extract_channel_name(self, entry_element: Any) -> Optional[str]:
         """
@@ -274,6 +347,9 @@ class YouTubeParser(BaseParser):
         An explicit numeric offset or UTC/GMT/Z additionally yields
         ``timestamp_utc``. Other abbreviations are retained but unresolved: an
         abbreviation alone does not establish the export's geographic zone.
+
+        When the viewer's time zone is set, its own abbreviations are resolved
+        too, and ``timestamp`` is the wall time in that zone.
         """
         fields: Dict[str, Any] = {
             "timestamp": None,
@@ -293,7 +369,7 @@ class YouTubeParser(BaseParser):
         precision = "second"
 
         # Parse ISO values first so numeric offsets and fractions survive. The
-        # explicit grammar gives Python 3.9+ the same accepted input formats.
+        # explicit grammar gives every supported Python the same accepted input formats.
         iso_pattern = (
             r"\d{4}-\d{2}-\d{2}(?:[T ]\d{2}:\d{2}"
             r"(?::\d{2}(?:\.\d{1,6})?)?(?:Z|[+-]\d{2}:?\d{2})?)?"
@@ -370,9 +446,17 @@ class YouTubeParser(BaseParser):
             except ValueError:
                 return fields
 
+        elif zone:
+            offset = self._label_offset(zone, parsed.year)
+            if offset is not None:
+                parsed = parsed.replace(tzinfo=timezone(offset))
+                fields["timestamp_timezone_status"] = "resolved_by_setting"
+
         if parsed.tzinfo is not None:
             try:
                 fields["timestamp_utc"] = parsed.astimezone(timezone.utc).isoformat()
+                if self.local_timezone:
+                    parsed = parsed.astimezone(self.local_timezone)
             except (OverflowError, ValueError):
                 # A valid local date can map outside datetime's UTC range.
                 # Keep the original evidence as an invalid/unsupported record.

@@ -32,9 +32,9 @@ The TUI is organized into several tabs:
 - **Status Display**: Shows current file and operation status
 
 ### 2. **Analysis Tab** 🔬
-- **Pattern Detection**: Find adversarial algorithmic patterns
+- **Activity Counts**: Count repeats, rapid starts, sessions and viewing times
 - **Video Clustering**: Group similar videos
-- **Suppression Analysis**: Detect content suppression
+- **Activity Comparison**: Compare recorded viewing in the last two 30-day periods
 - **Profile Simulation**: Generate synthetic viewing profiles
 - **Trend Analysis**: Analyze viewing trends over time
 - **Report Generation**: Create comprehensive reports
@@ -133,7 +133,6 @@ The TUI is organized into several tabs:
 - **Help System**: Contextual assistance
 
 ### Analysis Options
-- **Threshold Control**: Adjust sensitivity
 - **Format Selection**: Choose output format
 - **Parameter Tuning**: Fine-tune analysis
 

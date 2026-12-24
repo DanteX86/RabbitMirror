@@ -1,9 +1,13 @@
 #!/usr/bin/env python3
 
+import hashlib
 import json
+import os
+import shutil
 from datetime import datetime
 from pathlib import Path
-from typing import TYPE_CHECKING, Any, Dict, Optional, Protocol
+from tempfile import NamedTemporaryFile, TemporaryDirectory
+from typing import TYPE_CHECKING, Any, Dict, Optional, Protocol, Tuple
 
 import click
 
@@ -16,15 +20,17 @@ else:
     except ModuleNotFoundError:
         from click import Group as _AliasedBase
 
-from .adversarial_profiler import AdversarialProfiler
+from .activity_change import ActivityChange
+from .activity_counts import ActivityCounts
 from .cluster_engine import ClusterEngine
 from .config_manager import ConfigManager
 from .exceptions import RabbitMirrorError, create_error_context, format_error_message
+from .fading_interests import FadingInterests, render_text
 from .parser import HistoryParser
 from .parsers.base_parser import ParserResult
+from .parsers.youtube_parser import TIMEZONE_VARIABLE, load_timezone
 from .profile_simulator import ProfileSimulator
 from .provenance import parser_export_payload as _parser_export_payload
-from .suppression_index import SuppressionIndex
 
 
 class _ErrorLogger(Protocol):
@@ -68,12 +74,35 @@ class AliasedGroup(_AliasedBase):
 
 @click.group(cls=AliasedGroup, invoke_without_command=True)
 @click.version_option(version="1.0.0", prog_name="RabbitMirror")
+@click.option(
+    "--timezone",
+    envvar=TIMEZONE_VARIABLE,
+    help="Your time zone, such as America/New_York. Corrects summer times in "
+    "Takeout files that use winter time all year.",
+)
 @click.pass_context
-def cli(ctx):
+def cli(ctx, timezone):
     """RabbitMirror - Advanced YouTube Watch History Analysis Tool
 
     Analyze and understand your YouTube watch history patterns.
     """
+    if timezone:
+        try:
+            load_timezone(timezone)
+        except ValueError as e:
+            raise click.BadParameter(str(e), param_hint="--timezone") from e
+        # Every parser reads this, including those in the TUI.
+        previous = os.environ.get(TIMEZONE_VARIABLE)
+        os.environ[TIMEZONE_VARIABLE] = timezone
+
+        def restore() -> None:
+            if previous is None:
+                os.environ.pop(TIMEZONE_VARIABLE, None)
+            else:
+                os.environ[TIMEZONE_VARIABLE] = previous
+
+        ctx.call_on_close(restore)
+
     # If no subcommand is provided, show help and exit 0 (not an error)
     if ctx.invoked_subcommand is None:
         click.echo(ctx.get_help())
@@ -160,33 +189,108 @@ def tui_command(theme: str):
 
 
 def _report_parser_warnings(result: ParserResult) -> None:
-    excluded_count = len(getattr(result, "excluded_entries", []))
-    if excluded_count:
+    # Records that are not video views have their own parser warning below.
+    undated_count = sum(
+        entry.get("exclusion_reason") != "not_a_video"
+        for entry in getattr(result, "excluded_entries", [])
+    )
+    if undated_count:
         click.echo(
-            f"Warning: {excluded_count} entries excluded from analysis because their "
+            f"Warning: {undated_count} entries excluded from analysis because their "
             f"event times could not be established; {len(result.entries)} dated "
             "entries remain. Original evidence remains in the input file. "
             "Parsing exports preserve excluded records and their provenance.",
             err=True,
         )
     for warning in getattr(result, "warnings", None) or []:
-        # The exclusion warning above also explains where source evidence remains.
-        if not (excluded_count and warning.startswith("Excluded ")):
+        # The warning above already covers entries without a usable event time.
+        if not (undated_count and "invalid event timestamps" in warning):
             click.echo(f"Warning: {warning}", err=True)
 
 
-def _export_parser_result(
-    result: ParserResult, output_path: Path, output_format: str
-) -> str:
+def _artifact_digest(path: str) -> str:
+    digest = hashlib.sha256()
+    with open(path, "rb") as source:
+        for block in iter(lambda: source.read(1024 * 1024), b""):
+            digest.update(block)
+    return digest.hexdigest()
+
+
+def _publish_pair(
+    artifact: Path, destination: Path, evidence: Path, companion: Path
+) -> None:
+    """Restore the previous companion if the final rename fails."""
+    previous = None
+    if companion.exists():
+        with NamedTemporaryFile(dir=companion.parent, delete=False) as backup:
+            previous = Path(backup.name)
+    try:
+        if previous is not None:
+            shutil.copy2(companion, previous)
+        evidence.replace(companion)
+    except OSError:
+        if previous is not None:
+            previous.unlink(missing_ok=True)
+        raise
+    try:
+        artifact.replace(destination)
+    except OSError:
+        if previous is None:
+            companion.unlink()
+        else:
+            # The backup stays outside staging if recovery itself fails.
+            previous.replace(companion)
+        raise
+    if previous is not None:
+        previous.unlink()
+
+
+def _write_export(
+    data: Dict[str, Any],
+    output_path: Path,
+    output_format: str,
+    source: Path,
+    payload: Optional[Dict[str, Any]] = None,
+) -> Tuple[str, Optional[str]]:
+    """Finish serialization and hashing before touching any existing outputs."""
     from .export_formatter import ExportFormatter
 
-    exporter = ExportFormatter(output_dir=str(output_path.parent))
+    folder = output_path.parent
+    folder.mkdir(parents=True, exist_ok=True)
+    with TemporaryDirectory(dir=folder) as staging:
+        exporter = ExportFormatter(output_dir=staging)
+        artifact = Path(exporter.export_data(data, output_format, output_path.stem))
+        artifact.chmod(0o600)
+        destination = folder / artifact.name
+        companion = folder / f"{output_path.stem}.provenance.json"
+        targets = [destination] if payload is None else [destination, companion]
+        for path in targets:
+            if path.is_symlink() or (path.exists() and not path.is_file()):
+                raise click.ClickException(f"Expected a regular output file: {path}")
+            if path.exists() and path.samefile(source):
+                raise click.ClickException("Export would overwrite its source")
+        if payload is None:
+            artifact.replace(destination)
+            return str(destination), None
+        payload["metadata"]["artifact_sha256"] = _artifact_digest(str(artifact))
+        evidence = Path(exporter.export_data(payload, "json", companion.stem))
+        evidence.chmod(0o600)
+        _publish_pair(artifact, destination, evidence, companion)
+        return str(destination), str(companion)
+
+
+def _export_parser_result(
+    result: ParserResult, output_path: Path, output_format: str, source: Path
+) -> str:
     payload = _parser_export_payload(result)
-    output_file = exporter.export_data(payload, output_format, output_path.stem)
-    if output_format in ("csv", "excel"):
-        provenance_file = exporter.export_data(
-            payload, "json", f"{output_path.stem}.provenance"
-        )
+    output_file, provenance_file = _write_export(
+        payload,
+        output_path,
+        output_format,
+        source,
+        payload if output_format in ("csv", "excel") else None,
+    )
+    if provenance_file is not None:
         click.echo(
             "Tabular output contains accepted entries. Complete metadata and "
             f"excluded records saved to {provenance_file}",
@@ -200,15 +304,12 @@ def _export_analysis_result(
     result: ParserResult,
     output_path: Path,
     output_format: str,
+    source: Path,
 ) -> str:
     """Keep the source denominator and excluded evidence beside an analysis."""
-    from .export_formatter import ExportFormatter
-
-    exporter = ExportFormatter(output_dir=str(output_path.parent))
-    provenance_file = exporter.export_data(
-        _parser_export_payload(result), "json", f"{output_path.stem}.provenance"
+    output_file, provenance_file = _write_export(
+        data, output_path, output_format, source, _parser_export_payload(result)
     )
-    output_file = exporter.export_data(data, output_format, output_path.stem)
     click.echo(
         f"Analysis input: {len(result.entries)} accepted of "
         f"{getattr(result, 'total_entries', len(result.entries))} source entries; "
@@ -248,7 +349,9 @@ def parse(
         _report_parser_warnings(result)
 
         if output:
-            output_file = _export_parser_result(result, Path(output), output_format)
+            output_file = _export_parser_result(
+                result, Path(output), output_format, Path(history_file)
+            )
             click.echo(f"✅ Exported {len(result.entries)} entries to {output_file}")
         else:
             click.echo(json.dumps(_parser_export_payload(result), ensure_ascii=False))
@@ -299,7 +402,7 @@ def cluster(
 
         if output:
             output_file = _export_analysis_result(
-                clusters, result, Path(output), output_format
+                clusters, result, Path(output), output_format, Path(history_file)
             )
             click.echo(f"✅ Exported cluster analysis to {output_file}")
         else:
@@ -316,12 +419,16 @@ def cluster(
         raise SystemExit(1) from e
 
 
-@analyze_group.command(name="analyze-suppression")
+@analyze_group.command(name="activity-change")
 @click.argument("history_file", type=click.Path(exists=True))
-@click.option("--period", type=int, default=30, help="Baseline period in days")
 @click.option(
-    "--output", "-o", type=click.Path(), help="Output file for suppression data"
+    "--period",
+    type=click.IntRange(min=1),
+    default=30,
+    show_default=True,
+    help="Length in days of each compared period",
 )
+@click.option("--output", "-o", type=click.Path(), help="Output file for the result")
 @click.option(
     "--format",
     "-f",
@@ -329,55 +436,142 @@ def cluster(
     type=click.Choice(["json", "csv", "yaml", "excel"]),
     default="json",
 )
-@click.option(
-    "--threshold", "-t", type=float, default=0.5, help="Suppression threshold"
-)
-@click.option(
-    "--category-filter", "-cf", multiple=True, help="Filter specific categories"
-)
-def analyze_suppression(
+def activity_change(
     history_file: str,
     period: int,
     output: Optional[str],
     output_format: str,
-    threshold: float = 0.5,
-    category_filter: tuple = (),
 ):
-    """Analyze content suppression patterns."""
+    """Compare recorded viewing in the last two periods.
+
+    Describes changes in what was watched. It cannot show suppression or
+    explain why viewing changed.
+    """
     try:
         parser = HistoryParser(history_file, "youtube")
         result = parser.parse()
         _report_parser_warnings(result)
-        entries = result.entries
 
-        analyzer = SuppressionIndex(baseline_period_days=period)
-        results = analyzer.calculate_suppression(entries)
+        results = ActivityChange(period_days=period).compare(result.entries)
 
         if output:
             output_file = _export_analysis_result(
-                results, result, Path(output), output_format
+                results, result, Path(output), output_format, Path(history_file)
             )
-            click.echo(f"✅ Exported suppression analysis to {output_file}")
+            click.echo(f"✅ Exported activity comparison to {output_file}")
         else:
             click.echo(results)
 
     except RabbitMirrorError as e:
-        symbolic_logger.log_error("suppression_error", e.to_dict())
+        symbolic_logger.log_error("activity_change_error", e.to_dict())
         click.echo(f"❌ {format_error_message(e)}", err=True)
         raise SystemExit(1) from e
     except Exception as e:
-        context = create_error_context("analyze_suppression", file=history_file)
-        symbolic_logger.log_error("suppression_error", e, context)
-        click.echo(f"❌ Unexpected error analyzing suppression: {str(e)}", err=True)
+        context = create_error_context("activity_change", file=history_file)
+        symbolic_logger.log_error("activity_change_error", e, context)
+        click.echo(f"❌ Unexpected error comparing activity: {str(e)}", err=True)
         raise SystemExit(1) from e
 
 
-@analyze_group.command(name="detect-patterns")
+@analyze_group.command(name="fading-interests")
 @click.argument("history_file", type=click.Path(exists=True))
-@click.option("--threshold", type=float, default=0.7, help="Similarity threshold")
 @click.option(
-    "--output", "-o", type=click.Path(), help="Output file for adversarial patterns"
+    "--weeks",
+    type=click.IntRange(min=2),
+    default=4,
+    show_default=True,
+    help="Length in weeks of each compared period",
 )
+@click.option(
+    "--topics",
+    type=click.Path(exists=True, dir_okay=False),
+    help="JSON file mapping channel names to topics; default: one topic per channel",
+)
+@click.option("--records", is_flag=True, help="List the videos behind each finding")
+@click.option("--output", "-o", type=click.Path(), help="Save the full result as JSON")
+def fading_interests(
+    history_file: str,
+    weeks: int,
+    topics: Optional[str],
+    records: bool,
+    output: Optional[str],
+):
+    """Show which regular viewing has faded and which is new.
+
+    Separates regular viewing from short bursts. It cannot explain why viewing
+    changed.
+    """
+    try:
+        topic_map = None
+        if topics:
+            topic_map = json.loads(Path(topics).read_text(encoding="utf-8"))
+            if not isinstance(topic_map, dict) or not all(
+                isinstance(topic, str) and topic for topic in topic_map.values()
+            ):
+                raise click.ClickException(
+                    "The topic file must be a JSON object of channel names to topics"
+                )
+
+        result = HistoryParser(history_file, "youtube").parse()
+        _report_parser_warnings(result)
+        comparison = FadingInterests(weeks, topic_map).compare(
+            result.entries, result.total_entries - len(result.entries)
+        )
+        click.echo(render_text(comparison, show_records=records))
+
+        if output:
+            output_file = _export_analysis_result(
+                comparison, result, Path(output), "json", Path(history_file)
+            )
+            click.echo(f"✅ Exported comparison to {output_file}")
+
+    except click.ClickException:
+        raise
+    except RabbitMirrorError as e:
+        symbolic_logger.log_error("fading_interests_error", e.to_dict())
+        click.echo(f"❌ {format_error_message(e)}", err=True)
+        raise SystemExit(1) from e
+    except Exception as e:
+        context = create_error_context("fading_interests", file=history_file)
+        symbolic_logger.log_error("fading_interests_error", e, context)
+        click.echo(f"❌ Unexpected error comparing interests: {str(e)}", err=True)
+        raise SystemExit(1) from e
+
+
+@analyze_group.command(
+    name="analyze-suppression",
+    hidden=True,
+    context_settings={"ignore_unknown_options": True},
+)
+@click.argument("arguments", nargs=-1, type=click.UNPROCESSED)
+def analyze_suppression(arguments: tuple):
+    """Explain that the suppression score was removed."""
+    raise click.ClickException(
+        "analyze-suppression was removed: its score stayed at or near zero "
+        "whatever the history contained, and a watch history cannot show "
+        "suppression. Discard earlier scores. To compare recorded viewing between "
+        "two periods, use: rabbitmirror analyze activity-change. To see which "
+        "regular viewing has faded, use: rabbitmirror analyze fading-interests"
+    )
+
+
+@analyze_group.command(name="activity-counts")
+@click.argument("history_file", type=click.Path(exists=True))
+@click.option(
+    "--rapid-minutes",
+    type=click.FloatRange(min=0, min_open=True),
+    default=5,
+    show_default=True,
+    help="Count a view as rapid when it starts within this many minutes of the last",
+)
+@click.option(
+    "--session-gap",
+    type=click.FloatRange(min=0, min_open=True),
+    default=30,
+    show_default=True,
+    help="Start a new session after a gap longer than this many minutes",
+)
+@click.option("--output", "-o", type=click.Path(), help="Output file for the counts")
 @click.option(
     "--format",
     "-f",
@@ -385,51 +579,58 @@ def analyze_suppression(
     type=click.Choice(["json", "csv", "yaml", "excel"]),
     default="json",
 )
-@click.option(
-    "--pattern-types", "-pt", multiple=True, help="Specific pattern types to detect"
-)
-@click.option(
-    "--min-confidence",
-    "-mc",
-    type=float,
-    default=0.5,
-    help="Minimum confidence threshold",
-)
-def detect_patterns(
+def activity_counts(
     history_file: str,
-    threshold: float,
+    rapid_minutes: float,
+    session_gap: float,
     output: Optional[str],
     output_format: str,
-    pattern_types: tuple = (),
-    min_confidence: float = 0.5,
 ):
-    """Detect potential adversarial patterns."""
+    """Count repeats, rapid starts, sessions and viewing times.
+
+    These describe recorded viewing. They are not evidence of automation or
+    manipulation.
+    """
     try:
         parser = HistoryParser(history_file, "youtube")
         result = parser.parse()
         _report_parser_warnings(result)
-        entries = result.entries
 
-        profiler = AdversarialProfiler(similarity_threshold=threshold)
-        patterns = profiler.identify_adversarial_patterns(entries)
+        counts = ActivityCounts(rapid_minutes, session_gap).count(result.entries)
 
         if output:
             output_file = _export_analysis_result(
-                patterns, result, Path(output), output_format
+                counts, result, Path(output), output_format, Path(history_file)
             )
-            click.echo(f"✅ Exported pattern analysis to {output_file}")
+            click.echo(f"✅ Exported activity counts to {output_file}")
         else:
-            click.echo(patterns)
+            click.echo(counts)
 
     except RabbitMirrorError as e:
-        symbolic_logger.log_error("pattern_detection_error", e.to_dict())
+        symbolic_logger.log_error("activity_counts_error", e.to_dict())
         click.echo(f"❌ {format_error_message(e)}", err=True)
         raise SystemExit(1) from e
     except Exception as e:
-        context = create_error_context("detect_patterns", file=history_file)
-        symbolic_logger.log_error("pattern_detection_error", e, context)
-        click.echo(f"❌ Unexpected error detecting patterns: {str(e)}", err=True)
+        context = create_error_context("activity_counts", file=history_file)
+        symbolic_logger.log_error("activity_counts_error", e, context)
+        click.echo(f"❌ Unexpected error counting activity: {str(e)}", err=True)
         raise SystemExit(1) from e
+
+
+@analyze_group.command(
+    name="detect-patterns",
+    hidden=True,
+    context_settings={"ignore_unknown_options": True},
+)
+@click.argument("arguments", nargs=-1, type=click.UNPROCESSED)
+def detect_patterns(arguments: tuple):
+    """Explain that the pattern risk score was removed."""
+    raise click.ClickException(
+        "detect-patterns was removed: its risk score fell below zero for ordinary "
+        "histories and ranked people replaying music above histories containing "
+        "automated viewing. Discard earlier scores and confidence values. For plain "
+        "counts, use: rabbitmirror analyze activity-counts"
+    )
 
 
 @analyze_group.command(name="simulate")
@@ -480,6 +681,7 @@ def simulate(
                 result,
                 Path(output),
                 output_format,
+                Path(history_file),
             )
             click.echo(f"✅ Exported simulated profile to {output_file}")
         else:
@@ -503,6 +705,11 @@ def simulate(
 )
 @click.option("--theme", "-t", type=click.Choice(["light", "dark"]), default="light")
 @click.option("--include-viz", "-v", is_flag=True, help="Include visualizations")
+@click.option(
+    "--provenance",
+    type=click.Path(exists=True, dir_okay=False),
+    help="Explicit parsing companion JSON for a tabular or analysis export.",
+)
 def generate_report(
     data_file: str,
     template_file: str,
@@ -510,6 +717,7 @@ def generate_report(
     out_format: str,  # CLI option '--format' bound to parameter name
     theme: str,
     include_viz: bool,
+    provenance: Optional[str] = None,
 ):
     """Generate a report using a template.
 
@@ -523,13 +731,36 @@ def generate_report(
         from .report_generator import ReportGenerator
 
         exporter = ExportFormatter()
-        data = exporter.load_data(data_file)
+        destination = Path(output_file)
+        for source in (data_file, template_file, provenance):
+            if source and destination.exists() and destination.samefile(source):
+                raise ValueError("Report output would overwrite an input file")
+        companion = None
+        expected = None
+        if provenance:
+            companion = exporter.load_data(provenance)
+            meta = companion.get("metadata") if isinstance(companion, dict) else None
+            if (
+                not isinstance(meta, dict)
+                or "excluded_entries" not in companion
+                or not isinstance(meta.get("artifact_sha256"), str)
+            ):
+                raise ValueError("Companion does not match the selected export")
+            expected = meta["artifact_sha256"]
+        data = exporter.load_data(data_file, expected_sha256=expected)
+        if provenance:
+            if (
+                not isinstance(data, dict)
+                or "provenance" in data
+                or "excluded_entries" in data
+            ):
+                raise ValueError("Expected a separate tabular or analysis export")
 
         # Generate report
         template_path = Path(template_file)
         generator = ReportGenerator(template_dir=str(template_path.parent))
         template_name = template_path.name
-        generator.generate_report(data, template_name, output_file)
+        generator.generate_report(data, template_name, output_file, companion=companion)
         click.echo(f"✅ Generated report at {output_file}")
 
     except (
@@ -539,7 +770,7 @@ def generate_report(
         json.JSONDecodeError,
     ) as e:
         symbolic_logger.log_error("report_generation_error", e)
-        click.echo(f"❌ Error generating report: {str(e)}", err=True)
+        raise click.ClickException(f"Error generating report: {e}") from e
 
 
 # New Commands
@@ -588,7 +819,7 @@ def batch_process(
                     output_file.parent.mkdir(parents=True, exist_ok=True)
 
                     # Export data
-                    _export_parser_result(result, output_file, output_format)
+                    _export_parser_result(result, output_file, output_format, file_path)
                     total_processed += 1
 
                 except (FileNotFoundError, ValueError, json.JSONDecodeError) as e:
@@ -774,6 +1005,7 @@ def trend_analysis(
                 result,
                 Path(output),
                 output_format,
+                Path(history_file),
             )
             click.echo(f"\n✅ Exported trend analysis to {output_file}")
 

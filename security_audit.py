@@ -74,7 +74,7 @@ class SecurityAuditor:
 
         test_results = {
             "bandit": self._run_bandit(),
-            "safety": self._run_safety(),
+            "pip_audit": self._run_pip_audit(),
             "semgrep": self._run_semgrep(),
         }
 
@@ -105,33 +105,48 @@ class SecurityAuditor:
         except (subprocess.TimeoutExpired, FileNotFoundError, json.JSONDecodeError):
             return {"status": "skipped", "reason": "Bandit not available or failed"}
 
-    def _run_safety(self) -> Dict[str, Any]:
-        """Run Safety dependency vulnerability scanner."""
+    def _run_pip_audit(self) -> Dict[str, Any]:
+        """Run pip-audit dependency vulnerability scanner."""
         try:
-            cmd = ["safety", "check", "--json"]
+            cmd = ["pip-audit", "--format", "json", "--progress-spinner", "off"]
             # nosec B603 - controlled command invocation for local analysis only
             result = subprocess.run(
-                cmd, capture_output=True, text=True, timeout=30
+                cmd, capture_output=True, text=True, timeout=300
             )  # nosec B603
 
+            try:
+                audit_data = json.loads(result.stdout)
+            except json.JSONDecodeError:
+                return {
+                    "status": "warning",
+                    "reason": "Could not parse pip-audit output",
+                }
+
+            vulnerable = [
+                dep for dep in audit_data.get("dependencies", []) if dep.get("vulns")
+            ]
+            if vulnerable:
+                return {
+                    "status": "failed",
+                    "vulnerable_packages": len(vulnerable),
+                    "details": [
+                        {
+                            "name": dep.get("name"),
+                            "version": dep.get("version"),
+                            "advisories": [vuln.get("id") for vuln in dep["vulns"]],
+                        }
+                        for dep in vulnerable[:3]  # First 3 vulnerable packages
+                    ],
+                }
             if result.returncode == 0:
                 return {"status": "passed", "vulnerable_packages": 0}
-            else:
-                try:
-                    safety_data = json.loads(result.stdout)
-                    return {
-                        "status": "failed",
-                        "vulnerable_packages": len(safety_data),
-                        "details": safety_data[:3],  # First 3 vulnerabilities
-                    }
-                except json.JSONDecodeError:
-                    return {
-                        "status": "warning",
-                        "reason": "Could not parse safety output",
-                    }
+            return {
+                "status": "warning",
+                "reason": f"pip-audit exited with code {result.returncode}",
+            }
 
         except (subprocess.TimeoutExpired, FileNotFoundError):
-            return {"status": "skipped", "reason": "Safety not available"}
+            return {"status": "skipped", "reason": "pip-audit not available"}
 
     def _run_semgrep(self) -> Dict[str, Any]:
         """Run Semgrep security analysis."""

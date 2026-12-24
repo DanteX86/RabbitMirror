@@ -7,11 +7,62 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-### Changed — 2026-12-09
+### Changed — 2026-12-24
 
-- Drop support for Python 3.9 and 3.10, which have reached end of life. The
-  package now requires Python 3.11 or newer (`requires-python = ">=3.11"`),
-  and CI tests Python 3.11 and 3.12.
+- **Breaking:** Drop support for Python 3.9 and 3.10, which have reached end of
+  life. The package now requires Python 3.11 or newer.
+- Test and declare support for Python 3.13, 3.14 and 3.15.
+
+### Fixed — 2026-12-23
+
+- Read event times from the Takeout page layout, where the time is plain text at
+  the end of each record. The parser looked only for a nested caption element, so
+  records in that layout were excluded as `missing_timestamp`. Their two side
+  cells are no longer counted as records. YouTube parser version is now 1.0.2.
+- Stop counting community posts and Playables as video views. They are kept in
+  `excluded_entries` with the reason `not_a_video`.
+- Read video IDs only from video links. Post, Playables and channel links used to
+  get an ID made from the first 11 characters of their address. YouTube parser
+  version is now 1.0.3.
+- Correct summer times in Takeout files that use winter time all year. Set your
+  time zone with `--timezone` or `RABBITMIRROR_TIMEZONE`; without it, times are
+  unchanged and a warning explains the problem.
+
+### Removed — 2026-12-23
+
+- **Breaking:** Remove `SuppressionIndex`, the `suppression_analysis` schema, and
+  the suppression dashboard. The overall score compared two halves of the history
+  split by record count, so it was 0 for even totals and slightly negative for odd
+  ones. The parser never sets categories, so category scores were also 0. The
+  dashboard read a field the analysis never produced, and `--threshold` and
+  `--category-filter` had no effect. **Discard earlier suppression results.**
+- `analyze analyze-suppression` now exits with an error naming its replacement.
+- **Breaking:** Remove `AdversarialProfiler`, its risk score and confidence values,
+  the `pattern_analysis` schema and the pattern dashboard. The score subtracted
+  entropy measured in bits as if it could not exceed 1, so ordinary histories
+  scored below zero. In synthetic tests, histories of replayed music scored higher
+  than histories containing automated viewing, even with entropy rescaled.
+  `--min-confidence` and `--pattern-types` had no effect, some short titles caused
+  a crash, and the dashboard read a field the analysis never produced. **Discard
+  earlier risk scores and confidence values.**
+- `analyze detect-patterns` now exits with an error naming its replacement.
+- Remove the TUI threshold inputs, which only affected the removed analysis.
+
+### Added — 2026-12-23
+
+- Report new interests, returning interests and recent bursts in `analyze
+  fading-interests`, and summarize topics with too few views to interpret.
+- Add `FadingInterests` and `analyze fading-interests` (draft), restoring the question
+  behind the removed suppression index: what used to be regular and has faded? It
+  compares two dated periods by count, share and weekly spread, separates regular
+  viewing from short bursts, flags thin or incomplete data, and lists the records
+  behind each finding. It does not explain why viewing changed.
+- Add `ActivityChange` and `analyze activity-change`, which compare recorded
+  viewing in two adjacent, equal-length periods and report when the history cannot
+  support a comparison. Results describe recorded viewing, not suppression.
+- Add `ActivityCounts` and `analyze activity-counts`, which count repeats, rapid
+  starts, sessions and viewing times. Results have no score and are not evidence
+  of automation or manipulation.
 
 ### Fixed — 2026-11-28
 

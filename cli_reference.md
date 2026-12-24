@@ -100,7 +100,7 @@ rabbitmirror process batch-process ./data/ -o ./output/ -f csv -r
 
 ### 2. Analyze Commands (`rabbitmirror analyze`)
 
-Commands for advanced data analysis and pattern detection.
+Commands for data analysis.
 
 #### `cluster` - Cluster Videos
 
@@ -138,75 +138,92 @@ rabbitmirror analyze cluster data.html --visualization --format csv
 
 ---
 
-#### `analyze-suppression` - Content Suppression Analysis
+#### `activity-change` - Recorded Activity Comparison
 
-Analyze patterns that suggest content suppression or algorithmic filtering.
+Compare recorded viewing in the last period with the period before it. This describes what was watched; it cannot show suppression or explain a change.
 
 **Syntax:**
 ```bash
-rabbitmirror analyze analyze-suppression HISTORY_FILE [OPTIONS]
+rabbitmirror analyze activity-change HISTORY_FILE [OPTIONS]
 ```
 
 **Arguments:**
 - `HISTORY_FILE` - Path to history file
 
 **Options:**
-- `--period INTEGER` - Baseline period in days (default: 30)
-- `--output, -o PATH` - Output file for suppression data
+- `--period INTEGER` - Length in days of each compared period (default: 30, minimum: 1)
+- `--output, -o PATH` - Output file for the result
 - `--format, -f {json,csv,yaml,excel}` - Output format (default: json)
-- `--threshold, -t FLOAT` - Suppression threshold (default: 0.5)
-- `--category-filter, -cf TEXT` - Filter specific categories (multiple allowed)
 
 **Examples:**
 ```bash
-# Basic suppression analysis
-rabbitmirror analyze analyze-suppression data.html
-
-# Custom parameters
-rabbitmirror analyze analyze-suppression data.html --period 14 --threshold 0.7
-
-# Filter specific categories
-rabbitmirror analyze analyze-suppression data.html --category-filter news --category-filter politics
+rabbitmirror analyze activity-change watch-history.html
+rabbitmirror analyze activity-change watch-history.html --period 14 --output change.json
 ```
 
-**Input:** Parsed history data
-**Output:** Suppression analysis report
+**Input:** Watch history HTML
+**Output:** Comparison status, both windows, record count change, and channel share changes
+
+`analyze-suppression` was removed and now exits with an error that names this command.
 
 ---
 
-#### `detect-patterns` - Adversarial Pattern Detection
+#### `fading-interests` - What Has Faded and What Is New
 
-Detect potential adversarial algorithmic patterns in recommendations.
+Compare the last few weeks with the weeks before them, and show which regular viewing has faded or disappeared, and which is new. Short bursts, earlier or recent, are kept separate. It cannot explain why viewing changed.
 
 **Syntax:**
 ```bash
-rabbitmirror analyze detect-patterns HISTORY_FILE [OPTIONS]
+rabbitmirror analyze fading-interests HISTORY_FILE [OPTIONS]
 ```
 
 **Arguments:**
-- `HISTORY_FILE` - Path to history file
+- `HISTORY_FILE` - Path to watch history HTML file
 
 **Options:**
-- `--threshold FLOAT` - Similarity threshold (default: 0.7)
-- `--output, -o PATH` - Output file for pattern analysis
-- `--format, -f {json,csv,yaml,excel}` - Output format (default: json)
-- `--pattern-types, -pt TEXT` - Specific pattern types to detect (multiple)
-- `--min-confidence, -mc FLOAT` - Minimum confidence threshold (default: 0.5)
+- `--weeks INTEGER` - Length in weeks of each compared period (default: 4, minimum: 2)
+- `--topics PATH` - JSON file mapping channel names to topics (default: one topic per channel)
+- `--records` - List the videos behind each finding
+- `--output, -o PATH` - Save the full result as JSON
 
 **Examples:**
 ```bash
-# Basic pattern detection
-rabbitmirror analyze detect-patterns data.html
-
-# High sensitivity detection
-rabbitmirror analyze detect-patterns data.html --threshold 0.8 --min-confidence 0.6
-
-# Specific pattern types
-rabbitmirror analyze detect-patterns data.html --pattern-types recommendation --pattern-types engagement
+rabbitmirror analyze fading-interests watch-history.html --records
+rabbitmirror analyze fading-interests watch-history.html --topics topics.json --weeks 8
 ```
 
-**Input:** Parsed history data
-**Output:** Pattern detection report
+See [the draft for review](docs/research/fading-interests.md) for the rules and two worked examples.
+
+---
+
+#### `activity-counts` - Recorded Activity Counts
+
+Count repeats, rapid starts, sessions and viewing times. The counts describe recorded viewing and are not evidence of automation or manipulation.
+
+**Syntax:**
+```bash
+rabbitmirror analyze activity-counts HISTORY_FILE [OPTIONS]
+```
+
+**Arguments:**
+- `HISTORY_FILE` - Path to watch history HTML file
+
+**Options:**
+- `--rapid-minutes FLOAT` - Count a view as rapid when it starts within this many minutes of the last (default: 5)
+- `--session-gap FLOAT` - Start a new session after a gap longer than this many minutes (default: 30)
+- `--output, -o PATH` - Output file for the counts
+- `--format, -f {json,csv,yaml,excel}` - Output format (default: json)
+
+**Examples:**
+```bash
+rabbitmirror analyze activity-counts watch-history.html
+rabbitmirror analyze activity-counts watch-history.html --rapid-minutes 2 --output counts.json
+```
+
+**Input:** Watch history HTML
+**Output:** Repeat, rapid-start, session, hour and weekday counts
+
+`detect-patterns` was removed and now exits with an error that names this command.
 
 ---
 
@@ -494,7 +511,7 @@ rabbitmirror config get KEY [OPTIONS]
 **Examples:**
 ```bash
 rabbitmirror config get output_dir
-rabbitmirror config get default_threshold --global
+rabbitmirror config get default_format --global
 ```
 
 ---
@@ -718,7 +735,6 @@ rabbitmirror completion zsh >> ~/.zshrc
 |-----|------|---------|-------------|
 | `output_dir` | string | current directory | Default output directory |
 | `default_format` | string | json | Default output format |
-| `default_threshold` | float | 0.7 | Default analysis threshold (0.1-1.0) |
 
 ### Environment Variables
 
@@ -765,11 +781,11 @@ rabbitmirror completion zsh >> ~/.zshrc
 rabbitmirror process parse watch-history.html youtube -o parsed.json
 
 # 2. Run analysis
-rabbitmirror analyze detect-patterns parsed.json -o patterns.json
-rabbitmirror analyze cluster parsed.json -o clusters.json
+rabbitmirror analyze activity-counts watch-history.html -o activity-counts.json
+rabbitmirror analyze cluster watch-history.html -o clusters.json
 
 # 3. Generate report
-rabbitmirror report export-dashboard patterns.json --interactive
+rabbitmirror report export-dashboard parsed.json --interactive
 ```
 
 ### Batch Processing
@@ -778,8 +794,8 @@ rabbitmirror report export-dashboard patterns.json --interactive
 rabbitmirror process batch-process ./youtube-data/ -o ./results/ -f json -r
 
 # Analyze all results
-for file in ./results/*.json; do
-  rabbitmirror analyze detect-patterns "$file" -o "analysis_$(basename "$file")"
+for file in ./youtube-data/*.html; do
+  rabbitmirror analyze activity-counts "$file" -o "./results/counts_$(basename "$file" .html).json"
 done
 ```
 
@@ -788,7 +804,7 @@ done
 # Set up default preferences
 rabbitmirror config set output_dir ~/rabbitmirror-analysis
 rabbitmirror config set default_format json
-rabbitmirror config set default_threshold 0.8
+rabbitmirror config set default_format json
 
 # View current settings
 rabbitmirror config list --format json

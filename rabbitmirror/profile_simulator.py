@@ -218,7 +218,7 @@ class ProfileSimulator:
         """Sample a key from a dictionary of probabilities."""
         keys = list(dist.keys())
         probs = list(dist.values())
-        return self.rng.choice(keys, p=probs)
+        return str(self.rng.choice(keys, p=probs))
 
     def _generate_title(self, patterns: Dict[str, List[str]], content_type: str) -> str:
         """Generate a title based on learned patterns."""

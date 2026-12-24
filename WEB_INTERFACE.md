@@ -58,9 +58,6 @@ RabbitMirror now includes a modern, user-friendly web interface that makes analy
 ### 📊 **Analysis Capabilities**
 - **Trend Analysis**: Track viewing patterns over time
 - **Content Clustering**: Group similar videos and discover themes
-- **Suppression Analysis**: Detect content suppression patterns
-- **🚨 Adversarial Pattern Detection**: Identify algorithmic manipulation
-- **Risk Assessment**: Overall risk scoring and alerts
 - **Raw Data Viewer**: Inspect original data
 
 ## Getting Started
@@ -113,8 +110,6 @@ is not a production server.
 3. **Explore Analysis**
    - **Trend Analysis**: Time-based patterns
    - **Clusters**: Content groupings
-   - **Suppression**: Content suppression detection
-   - **🚨 Adversarial Patterns**: Algorithmic manipulation detection
    - **Raw Data**: Original data inspection
 
 ## Analysis Results
@@ -130,25 +125,6 @@ is not a production server.
 - Theme identification
 - Category distribution
 - Cluster size and characteristics
-
-### 🔍 **Suppression Analysis**
-- Content suppression metrics
-- Baseline comparison
-- Category-specific analysis
-- Suppression confidence scores
-
-### 🚨 **Adversarial Pattern Detection**
-- **Risk Score**: Overall manipulation risk (0-1 scale)
-- **Rapid Viewing**: Unusually fast video consumption
-- **Binge Patterns**: Extended viewing sessions
-- **Anomalous Sessions**: Suspicious viewing behavior
-- **Language Switches**: Unexpected language changes
-- **Topic Shifts**: Unusual content transitions
-
-#### Risk Score Interpretation
-- **Low (0.0-0.2)**: Normal viewing patterns
-- **Medium (0.2-0.5)**: Some unusual patterns detected
-- **High (0.5-1.0)**: Significant manipulation indicators
 
 ## Export Options
 

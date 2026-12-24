@@ -1,5 +1,6 @@
 """Real uploaded HTML must retain parsing evidence in downloadable results."""
 
+import hashlib
 import io
 import json
 from pathlib import Path
@@ -37,6 +38,10 @@ def uploaded_history(web_client):
 def assert_complete_provenance(payload):
     assert len(payload["entries"]) == 7
     assert len(payload["excluded_entries"]) == 4
+    assert (
+        payload["metadata"]["source_sha256"]
+        == hashlib.sha256(FIXTURE.read_bytes()).hexdigest()
+    )
     assert payload["metadata"]["total_entries"] == 11
     assert payload["metadata"]["successful_entries"] == 7
     assert payload["metadata"]["failed_entries"] == 4
@@ -58,7 +63,7 @@ def test_analysis_page_exposes_counts_notes_and_provenance_download(
     text = soup.get_text(" ", strip=True)
     assert "Source records: 11" in text
     assert "Entries analyzed: 7" in text
-    assert "Excluded event times: 4" in text
+    assert "Excluded records: 4" in text
     assert "unresolved UTC offset" in text or "no resolved UTC offset" in text
     assert "not a timestamp" in text
     links = {link.get("href") for link in soup.find_all("a")}
@@ -118,7 +123,7 @@ def test_all_excluded_upload_remains_reviewable_and_downloadable(web_client):
     assert page.status_code == 200
     assert b"Source records: 2" in page.data
     assert b"Entries analyzed: 0" in page.data
-    assert b"Excluded event times: 2" in page.data
+    assert b"Excluded records: 2" in page.data
 
     response = web_client.get("/export/undated.html/json")
     assert response.status_code == 200

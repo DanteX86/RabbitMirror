@@ -1,6 +1,7 @@
 import os
 from pathlib import Path
 
+import pytest
 from click.testing import CliRunner
 
 from rabbitmirror.cli import cli
@@ -96,31 +97,29 @@ class TestCLI:
         assert output_file.exists(), "Cluster output file was not created."
         assert "✅ Exported cluster analysis to" in result.output
 
-    def test_detect_patterns_with_sample_file(
+    def test_activity_counts_with_sample_file(
         self, sample_history_file, temp_output_dir
     ):
-        """Test detect-patterns command with sample history file."""
+        """Test activity-counts command with sample history file."""
         runner = CliRunner()
-        output_file = temp_output_dir / "patterns_output.json"
+        output_file = temp_output_dir / "counts_output.json"
 
         result = runner.invoke(
             cli,
             [
                 "analyze",
-                "detect-patterns",
+                "activity-counts",
                 str(sample_history_file),
                 "--output",
                 str(output_file),
-                "--threshold",
-                "0.7",
                 "--format",
                 "json",
             ],
         )
 
         assert result.exit_code == 0, result.output
-        assert output_file.exists(), "Patterns output file was not created."
-        assert "✅ Exported pattern analysis to" in result.output
+        assert output_file.exists(), "Counts output file was not created."
+        assert "✅ Exported activity counts to" in result.output
 
     def test_generate_report_help(self):
         """Test generate-report command help."""
@@ -224,19 +223,35 @@ class TestCLI:
         assert result.exit_code == 0
         assert "Cluster videos in watch history" in result.output
 
-    def test_detect_patterns_command_help(self):
-        """Test that detect-patterns command help works."""
+    def test_activity_counts_command_help(self):
+        """Test that activity-counts command help works."""
         runner = CliRunner()
-        result = runner.invoke(cli, ["analyze", "detect-patterns", "--help"])
+        result = runner.invoke(cli, ["analyze", "activity-counts", "--help"])
         assert result.exit_code == 0
-        assert "Detect potential adversarial patterns" in result.output
+        assert "Count repeats, rapid starts" in result.output
 
-    def test_analyze_suppression_command_help(self):
-        """Test that analyze-suppression command help works."""
+    def test_activity_change_command_help(self):
+        """Test that activity-change command help works."""
         runner = CliRunner()
-        result = runner.invoke(cli, ["analyze", "analyze-suppression", "--help"])
+        result = runner.invoke(cli, ["analyze", "activity-change", "--help"])
         assert result.exit_code == 0
-        assert "Analyze content suppression patterns" in result.output
+        assert "Compare recorded viewing" in result.output
+
+    def test_removed_suppression_command_explains_replacement(self, tmp_path):
+        """Old invocations fail without writing output and name the replacement."""
+        runner = CliRunner()
+        output = tmp_path / "suppression.json"
+        result = runner.invoke(
+            cli,
+            ["analyze", "analyze-suppression", "history.html", "-t", "0.7"]
+            + ["--period", "30", "--output", str(output)],
+        )
+        assert result.exit_code != 0
+        assert "analyze activity-change" in result.output
+        assert not output.exists()
+
+        listing = runner.invoke(cli, ["analyze", "--help"])
+        assert "analyze-suppression" not in listing.output
 
     def test_invalid_command(self):
         """Test that invalid commands are handled gracefully."""
@@ -259,31 +274,32 @@ class TestCLI:
         assert result.exit_code == 0
         assert "Configuration commands" in result.output
 
-    def test_analyze_suppression_command_with_sample_file(
-        self, sample_history_file, temp_output_dir
+    @pytest.mark.parametrize("output_format", ["json", "yaml", "csv", "excel"])
+    def test_activity_change_command_with_sample_file(
+        self, sample_history_file, temp_output_dir, output_format
     ):
-        """Test analyze-suppression command with sample history file."""
+        """Test activity-change command with sample history file."""
         runner = CliRunner()
-        output_file = temp_output_dir / "suppression_output.json"
+        output_file = temp_output_dir / "activity_change_output"
 
         result = runner.invoke(
             cli,
             [
                 "analyze",
-                "analyze-suppression",
+                "activity-change",
                 str(sample_history_file),
                 "--period",
                 "14",
                 "--output",
                 str(output_file),
                 "--format",
-                "json",
+                output_format,
             ],
         )
 
         assert result.exit_code == 0, result.output
-        assert output_file.exists(), "Suppression output file was not created."
-        assert "✅ Exported suppression analysis to" in result.output
+        assert list(temp_output_dir.glob("activity_change_output.*"))
+        assert "✅ Exported activity comparison to" in result.output
 
     def test_convert_file_command(self, sample_history_file, temp_output_dir):
         """Test convert file utility command."""

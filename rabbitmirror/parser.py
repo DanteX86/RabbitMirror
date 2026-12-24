@@ -4,7 +4,7 @@ from typing import TYPE_CHECKING, Any, Dict, List, Optional
 
 from .exceptions import DependencyError, ParsingError
 from .parsers import BaseParser, ParserConfig, ParserFactory, ParserResult
-from .parsers.youtube_parser import YouTubeParser
+from .parsers.youtube_parser import YouTubeParser, configured_timezone
 
 if TYPE_CHECKING:  # pragma: no cover - for type hints only
     from bs4 import BeautifulSoup  # noqa: F401
@@ -25,6 +25,10 @@ class HistoryParser:
         self.excluded_entries: List[Dict[str, Any]] = []
 
     def _get_parser(self) -> BaseParser:
+        try:
+            configured_timezone()
+        except ValueError as e:
+            raise ParsingError(str(e), file_path=self.file_path) from e
         config = ParserConfig(file_path=self.file_path)
         parser = ParserFactory.get_parser(self.platform, config)
         if not parser:
@@ -72,10 +76,14 @@ class HistoryParser:
         self.excluded_entries = []
         failed_entries = 0
 
-        for i, entry in enumerate(soup.select("div.content-cell")):
+        for i, entry in enumerate(YouTubeParser.record_cells(soup)):
             try:
                 parsed_entry = self._parse_entry(entry)
                 if parsed_entry:
+                    if parsed_entry.get("exclusion_reason"):
+                        self.excluded_entries.append(parsed_entry)
+                        failed_entries += 1
+                        continue
                     if parsed_entry.get("timestamp_status") in {"missing", "invalid"}:
                         parsed_entry["exclusion_reason"] = (
                             f"{parsed_entry['timestamp_status']}_timestamp"
@@ -117,17 +125,15 @@ class HistoryParser:
             url = title_tag.get("href", "").strip()
 
             # Use the same evidence-preserving conversion as the platform parser.
-            timestamp_tag = entry.find("div", class_="mdl-typography--caption")
-            timestamp_raw = timestamp_tag.get_text() if timestamp_tag else None
+            timestamp_raw = YouTubeParser.timestamp_text(entry, title_tag)
             timestamp_fields = YouTubeParser(
                 ParserConfig(file_path=self.file_path)
             )._timestamp_fields(timestamp_raw)
 
-            return {
-                "title": title,
-                "url": url,
-                **timestamp_fields,
-            }
+            parsed = {"title": title, "url": url, **timestamp_fields}
+            if not YouTubeParser.is_video_url(url):
+                parsed["exclusion_reason"] = "not_a_video"
+            return parsed
         except (AttributeError, ValueError, TypeError) as e:
             # Log but don't fail - return None to skip this entry
             logging.getLogger().warning("Failed to parse entry: %s", e)

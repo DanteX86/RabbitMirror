@@ -128,92 +128,90 @@ class SchemaValidator:
                 },
                 "required": ["clusters"],
             },
-            "suppression_analysis": {
+            "activity_change": {
                 "$schema": "http://json-schema.org/draft-07/schema#",
-                "title": "Suppression Analysis Results Schema",
+                "title": "Activity Change Results Schema",
                 "type": "object",
                 "properties": {
-                    "suppression_results": {
-                        "type": "object",
-                        "properties": {
-                            "suppression_scores": {
-                                "type": "array",
-                                "items": {"type": "number", "minimum": 0, "maximum": 1},
-                                "description": "Suppression scores for content "
-                                "categories",
-                            },
-                            "baseline_period_days": {
-                                "type": "integer",
-                                "minimum": 1,
-                                "description": "Baseline period in days",
-                            },
-                            "categories": {
-                                "type": "array",
-                                "items": {"type": "string"},
-                                "description": "Content categories analyzed",
-                            },
-                            "suppression_threshold": {
-                                "type": "number",
-                                "minimum": 0,
-                                "maximum": 1,
-                                "description": "Threshold for significant suppression",
-                            },
-                        },
-                        "required": ["suppression_scores"],
+                    "status": {
+                        "type": "string",
+                        "enum": [
+                            "no_entries",
+                            "insufficient_history",
+                            "no_previous_activity",
+                            "compared",
+                        ],
                     },
-                    "analysis_metadata": {
-                        "type": "object",
-                        "properties": {
-                            "total_entries_analyzed": {"type": "integer", "minimum": 0},
-                            "analysis_timestamp": {"type": "string"},
-                        },
+                    "interpretation": {"type": "string"},
+                    "period_days": {"type": "integer", "minimum": 1},
+                    "previous_window": {"type": ["object", "null"]},
+                    "recent_window": {"type": ["object", "null"]},
+                    "entries_outside_windows": {"type": "integer", "minimum": 0},
+                    "record_count_change": {
+                        "type": ["number", "null"],
+                        "minimum": -1,
+                        "description": "Relative change; null if not comparable",
                     },
-                },
-                "required": ["suppression_results"],
-            },
-            "pattern_analysis": {
-                "$schema": "http://json-schema.org/draft-07/schema#",
-                "title": "Pattern Analysis Results Schema",
-                "type": "object",
-                "properties": {
-                    "patterns": {
-                        "type": "object",
-                        "properties": {
-                            "pattern_scores": {
-                                "type": "array",
-                                "items": {"type": "number", "minimum": 0, "maximum": 1},
-                                "description": "Pattern detection confidence scores",
-                            },
-                            "detected_patterns": {
-                                "type": "array",
-                                "items": {
-                                    "type": "object",
-                                    "properties": {
-                                        "pattern_type": {"type": "string"},
-                                        "confidence": {
-                                            "type": "number",
-                                            "minimum": 0,
-                                            "maximum": 1,
-                                        },
-                                        "description": {"type": "string"},
-                                        "affected_videos": {
-                                            "type": "array",
-                                            "items": {"type": "string"},
-                                        },
-                                    },
-                                    "required": ["pattern_type", "confidence"],
+                    "channel_share_changes": {
+                        "type": ["array", "null"],
+                        "items": {
+                            "type": "object",
+                            "properties": {
+                                "channel": {"type": "string"},
+                                "previous_share": {"type": "number"},
+                                "recent_share": {"type": "number"},
+                                "change": {
+                                    "type": "number",
+                                    "minimum": -1,
+                                    "maximum": 1,
                                 },
                             },
-                            "similarity_threshold": {
-                                "type": "number",
-                                "minimum": 0,
-                                "maximum": 1,
-                            },
+                            "required": ["channel", "change"],
                         },
-                        "required": ["pattern_scores"],
-                    }
+                    },
                 },
-                "required": ["patterns"],
+                "required": [
+                    "status",
+                    "interpretation",
+                    "period_days",
+                    "record_count_change",
+                    "channel_share_changes",
+                ],
+            },
+            "activity_counts": {
+                "$schema": "http://json-schema.org/draft-07/schema#",
+                "title": "Activity Counts Schema",
+                "type": "object",
+                "properties": {
+                    "interpretation": {"type": "string"},
+                    "records": {"type": "integer", "minimum": 0},
+                    "repeat_views": {"type": "integer", "minimum": 0},
+                    "back_to_back_repeats": {"type": "integer", "minimum": 0},
+                    "rapid_starts": {"type": "integer", "minimum": 0},
+                    "sessions": {"type": "integer", "minimum": 0},
+                    "records_by_hour": {
+                        "type": "array",
+                        "items": {"type": "integer", "minimum": 0},
+                        "minItems": 24,
+                        "maxItems": 24,
+                    },
+                    "records_by_weekday": {
+                        "type": "array",
+                        "items": {"type": "integer", "minimum": 0},
+                        "minItems": 7,
+                        "maxItems": 7,
+                    },
+                },
+                "required": [
+                    "interpretation",
+                    "records",
+                    "repeat_views",
+                    "back_to_back_repeats",
+                    "rapid_starts",
+                    "sessions",
+                    "records_by_hour",
+                    "records_by_weekday",
+                ],
             },
             "simulation_results": {
                 "$schema": "http://json-schema.org/draft-07/schema#",

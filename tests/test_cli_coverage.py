@@ -27,24 +27,24 @@ class TestCLICoverage:
         assert result.exit_code != 0
         assert "does not exist" in result.output
 
-    def test_analyze_suppression_invalid_output(self):
-        """Test analyze suppression command with an invalid output path."""
+    def test_activity_change_missing_file(self):
+        """Test activity-change command with a missing history file."""
         result = self.runner.invoke(
-            analyze_group.commands["analyze-suppression"], ["non_existent.json"]
+            analyze_group.commands["activity-change"], ["non_existent.json"]
         )
         assert result.exit_code != 0
         assert "does not exist" in result.output
 
-    def test_detect_patterns_extra_options(self):
-        """Test detect patterns command with additional options."""
+    def test_activity_counts_extra_options(self):
+        """Test activity counts command with additional options."""
         result = self.runner.invoke(
-            analyze_group.commands["detect-patterns"],
+            analyze_group.commands["activity-counts"],
             [
                 "non_existent.json",
-                "--pattern-types",
-                "repetition",
-                "--min-confidence",
-                "0.9",
+                "--rapid-minutes",
+                "2",
+                "--session-gap",
+                "45",
             ],
         )
         assert result.exit_code != 0

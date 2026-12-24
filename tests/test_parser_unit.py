@@ -25,6 +25,9 @@ class FakeTag:
             return self._href if self._href is not None else default
         return default
 
+    def find_next_siblings(self, string=None):
+        return []
+
 
 class FakeEntry:
     def __init__(self, title_text=None, href=None, caption_text=None, broken=False):
@@ -32,6 +35,9 @@ class FakeEntry:
         self.href = href
         self.caption_text = caption_text
         self.broken = broken
+
+    def get(self, key, default=None):
+        return default
 
     def find(self, name, class_=None):
         if self.broken:

@@ -110,8 +110,8 @@ rabbitmirror process parse $HISTORY_FILE --output $OUTPUT_DIR/parsed.json
 # Analyze clusters
 rabbitmirror analyze cluster $OUTPUT_DIR/parsed.json --output $OUTPUT_DIR/clusters.json
 
-# Detect adversarial patterns
-rabbitmirror analyze detect-patterns $OUTPUT_DIR/parsed.json --output $OUTPUT_DIR/patterns.json
+# Count recorded activity
+rabbitmirror analyze activity-counts $HISTORY_FILE --output $OUTPUT_DIR/activity-counts.json
 
 # Generate report
 rabbitmirror report generate-report $OUTPUT_DIR/parsed.json --output-dir $OUTPUT_DIR/
@@ -171,7 +171,7 @@ rabbitmirror analyze cluster parsed_data.json
 3. **Process:**
    - Parse the data: `rabbitmirror process parse my_watch_history.html`
    - Perform clustering: `rabbitmirror analyze cluster parsed_data.json`
-   - Detect patterns: `rabbitmirror analyze detect-patterns parsed_data.json`
+   - Count activity: `rabbitmirror analyze activity-counts watch-history.html`
    - Generate detailed report: `rabbitmirror report generate-report parsed_data.json`
 4. **Result:**
    - Comprehensive insights into viewing patterns, content clustering, and potential recommendation biases.
@@ -187,17 +187,16 @@ rabbitmirror analyze cluster parsed_data.json
 4. **Result:**
    - Analysis reports that respect data privacy and protect personal information.
 
-### Workflow 3: Content Suppression Analysis
+### Workflow 3: Recorded Activity Comparison
 
-1. **Objective:** Identify content suppression patterns in recommendations.
+1. **Objective:** See how recorded viewing changed between two adjacent periods.
 2. **Setup:**
-   - Access to watch history data
+   - Watch history covering at least twice the chosen period
 3. **Process:**
-   - Parse the history: `rabbitmirror process parse my_watch_history.html`
-   - Analyze suppression: `rabbitmirror analyze analyze-suppression parsed_data.json`
-   - Review results: Check `suppression.json` for detailed findings
+   - Compare: `rabbitmirror analyze activity-change my_watch_history.html --period 30 --output change.json`
+   - Check `status` first; changes are empty when the history is too short
 4. **Result:**
-   - Insights into potential content suppression by recommendation algorithms.
+   - Changes in view count and channel mix. These do not show why viewing changed or whether anything was suppressed.
 
 ## Tips and Best Practices
 

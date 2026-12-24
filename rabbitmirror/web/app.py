@@ -19,13 +19,11 @@ sys.path.insert(0, str(Path(__file__).parent.parent))
 from loguru import logger  # noqa: E402
 
 # Import rabbitmirror modules
-from rabbitmirror.adversarial_profiler import AdversarialProfiler  # noqa: E402
 from rabbitmirror.cluster_engine import ClusterEngine  # noqa: E402
 from rabbitmirror.exceptions import SecurityError  # noqa: E402
 from rabbitmirror.export_formatter import ExportFormatter  # noqa: E402
 from rabbitmirror.parser import HistoryParser  # noqa: E402
 from rabbitmirror.provenance import parser_export_payload  # noqa: E402
-from rabbitmirror.suppression_index import SuppressionIndex  # noqa: E402
 from rabbitmirror.symbolic_logger import SymbolicLogger  # noqa: E402
 from rabbitmirror.trend_analyzer import TrendAnalyzer  # noqa: E402
 
@@ -200,14 +198,6 @@ def analyze_file(filename):
         clusters_full = cluster_engine.cluster_videos(entries)
         clusters = clusters_full.get("clusters", {})
 
-        # Calculate suppression index
-        suppression_calc = SuppressionIndex()
-        suppression_results = suppression_calc.calculate_suppression(entries)
-
-        # Perform adversarial pattern detection
-        adversarial_profiler = AdversarialProfiler()
-        pattern_results = adversarial_profiler.identify_adversarial_patterns(entries)
-
         # Prepare data for visualization
         analysis_data = {
             "filename": filename,
@@ -218,8 +208,6 @@ def analyze_file(filename):
             },
             "trend_analysis": trend_results,
             "clusters": clusters,
-            "suppression_results": suppression_results,
-            "pattern_results": pattern_results,
             "raw_data": entries[:100],  # Show first 100 entries
             # Provide template-friendly aliases used by legacy templates/tests
             "videos": entries,

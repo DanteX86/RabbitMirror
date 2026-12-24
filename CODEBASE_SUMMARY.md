@@ -8,7 +8,7 @@ RabbitMirror is a Python-based YouTube Watch History Analysis Tool that provides
 ### Main Components
 - **TUI Module**: `rabbitmirror/tui.py` - Modern Textual-based terminal interface
 - **CLI Module**: `rabbitmirror/cli.py` - Click-based command-line interface
-- **Core Analysis**: Pattern detection, clustering, suppression analysis
+- **Core Analysis**: Activity counts, clustering, activity comparison
 - **Export/Import**: Multiple format support (JSON, CSV, YAML, Excel)
 - **Web Interface**: Flask-based web dashboard
 
@@ -39,9 +39,9 @@ RabbitMirror is a Python-based YouTube Watch History Analysis Tool that provides
    - Operation status display
 
 2. **Analysis Tab**:
-   - Pattern detection tools
+   - Activity count tools
    - Content clustering
-   - Suppression analysis
+   - Activity comparison
    - Profile simulation
    - Trend analysis
    - Report generation
@@ -72,8 +72,8 @@ RabbitMirror is a Python-based YouTube Watch History Analysis Tool that provides
 
 2. **analyze**: Analysis commands
    - `cluster`: Video clustering
-   - `detect-patterns`: Pattern detection
-   - `analyze-suppression`: Content suppression analysis
+   - `activity-counts`: Repeat, rapid-start and session counts
+   - `activity-change`: Recorded activity comparison
    - `simulate`: Profile simulation
    - `trend-analysis`: Trend analysis
 
@@ -122,9 +122,9 @@ RabbitMirror is a Python-based YouTube Watch History Analysis Tool that provides
 
 ### Key Analysis Components:
 1. **HistoryParser**: Parses YouTube watch history HTML
-2. **AdversarialProfiler**: Detects algorithmic manipulation
+2. **ActivityCounts**: Counts repeats, rapid starts and sessions
 3. **ClusterEngine**: Groups similar videos
-4. **SuppressionIndex**: Analyzes content suppression
+4. **ActivityChange**: Compares recorded viewing in two periods
 5. **TrendAnalyzer**: Temporal pattern analysis
 6. **ProfileSimulator**: Generates synthetic profiles
 
@@ -159,8 +159,8 @@ RabbitMirror/
 │   ├── tui.py                # TUI interface
 │   ├── parser.py             # HTML parsing
 │   ├── cluster_engine.py     # Video clustering
-│   ├── adversarial_profiler.py  # Pattern detection
-│   ├── suppression_index.py  # Suppression analysis
+│   ├── activity_counts.py       # Plain activity counts
+│   ├── activity_change.py    # Recorded activity comparison
 │   ├── trend_analyzer.py     # Trend analysis
 │   ├── profile_simulator.py  # Profile simulation
 │   ├── config_manager.py     # Configuration
@@ -201,7 +201,7 @@ RabbitMirror/
 ## Technical Considerations
 
 ### Dependencies:
-- **Core**: Python 3.9+
+- **Core**: Python 3.11+
 - **TUI**: Textual, Rich
 - **CLI**: Click, Click-aliases
 - **Data**: Pandas, NumPy, SciPy

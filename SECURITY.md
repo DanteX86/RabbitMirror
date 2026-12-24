@@ -180,7 +180,7 @@ python security_audit.py
 
 # Check for known vulnerabilities
 bandit -r rabbitmirror/
-safety check
+pip-audit
 ```
 
 ### Security Audit Results

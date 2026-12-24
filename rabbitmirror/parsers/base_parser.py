@@ -1,5 +1,7 @@
 #!/usr/bin/env python3
 
+import hashlib
+import io
 import logging
 from abc import ABC, abstractmethod
 from dataclasses import dataclass, field
@@ -64,9 +66,12 @@ class ParserResult:
     date_range: Optional[Dict[str, str]] = None
     categories: Optional[List[str]] = None
     warnings: Optional[List[str]] = None
-    # Parsed records without a usable event time stay available for audit, but
-    # do not enter analyses that require timestamps. Counts include exclusions.
+    # Parsed records without a usable event time, and records that are not video
+    # views, stay available for audit but do not enter analyses. Counts include
+    # exclusions.
     excluded_entries: List[Dict[str, Any]] = field(default_factory=list)
+
+    source_sha256: Optional[str] = None
 
     def __len__(self) -> int:
         """Number of parsed entries (for convenience in aggregations)."""
@@ -173,7 +178,11 @@ class BaseParser(ABC):
 
         try:
             # Parse with encoding fallback
-            content = self._load_file_with_fallback(file_path)
+            raw = file_path.read_bytes()
+            digest = hashlib.sha256(raw).hexdigest()
+            size = len(raw)
+            content = self._load_file_with_fallback(file_path, raw)
+            del raw
 
             # Extract entries
             entries = self._extract_entries(content)
@@ -186,7 +195,11 @@ class BaseParser(ABC):
             for i, raw_entry in enumerate(entries):
                 try:
                     parsed_entry = self._parse_entry(raw_entry)
-                    if parsed_entry:
+                    if parsed_entry and parsed_entry.get("exclusion_reason"):
+                        # A readable record that is not a viewing event
+                        excluded_entries.append(parsed_entry)
+                        failed_count += 1
+                    elif parsed_entry:
                         timestamp_status = parsed_entry.get("timestamp_status")
                         if timestamp_status in {"missing", "invalid"}:
                             parsed_entry["exclusion_reason"] = (
@@ -233,9 +246,18 @@ class BaseParser(ABC):
             processing_time = (datetime.now() - start_time).total_seconds()
 
             warnings = []
-            if excluded_entries:
+            non_video_count = sum(
+                entry["exclusion_reason"] == "not_a_video" for entry in excluded_entries
+            )
+            undated_count = len(excluded_entries) - non_video_count
+            if non_video_count:
                 warnings.append(
-                    f"Excluded {len(excluded_entries)} entries with missing or invalid "
+                    f"Excluded {non_video_count} posts or Playables, which are not "
+                    "video views; original records are in excluded_entries."
+                )
+            if undated_count:
+                warnings.append(
+                    f"Excluded {undated_count} entries with missing or invalid "
                     "event timestamps; original records are in excluded_entries."
                 )
             unresolved_count = sum(
@@ -247,6 +269,20 @@ class BaseParser(ABC):
                 warnings.append(
                     f"{unresolved_count} entries have no resolved UTC offset; "
                     "timestamp values are local wall times, not verified instants."
+                )
+            if any(
+                entry.get("timestamp_timezone_status") == "unresolved_abbreviation"
+                for entry in processed_entries
+            ):
+                warnings.append(
+                    "Takeout can use winter time all year, which makes summer times an "
+                    "hour early. Set your time zone to correct this, for example "
+                    "--timezone America/New_York."
+                )
+            local_timezone = getattr(self, "local_timezone", None)
+            if local_timezone:
+                warnings.append(
+                    f"Times with a known offset were converted to {local_timezone}."
                 )
             if any(entry.get("timestamp_utc") for entry in processed_entries):
                 warnings.append(
@@ -272,7 +308,8 @@ class BaseParser(ABC):
                 successful_entries=len(processed_entries),
                 failed_entries=failed_count,
                 processing_time=processing_time,
-                file_size=file_path.stat().st_size,
+                file_size=size,
+                source_sha256=digest,
                 encoding_used=getattr(self, "_encoding_used", "utf-8"),
                 date_range=self._calculate_date_range(processed_entries),
                 categories=self._extract_categories(processed_entries),
@@ -291,7 +328,7 @@ class BaseParser(ABC):
                 error_code="PARSE_ERROR",
             ) from e
 
-    def _load_file_with_fallback(self, file_path: Path) -> Any:
+    def _load_file_with_fallback(self, file_path: Path, raw: bytes) -> Any:
         """
         Load file with encoding fallback.
 
@@ -309,7 +346,7 @@ class BaseParser(ABC):
                 continue
 
             try:
-                with open(file_path, "r", encoding=encoding) as f:
+                with io.TextIOWrapper(io.BytesIO(raw), encoding=encoding) as f:
                     content = self._parse_file_content(f.read())
                     self._encoding_used = encoding
                     return content

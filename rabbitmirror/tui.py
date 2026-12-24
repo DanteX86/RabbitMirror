@@ -35,7 +35,8 @@ from textual.widgets import (
 
 # Import RabbitMirror components
 try:
-    from .adversarial_profiler import AdversarialProfiler
+    from .activity_change import ActivityChange
+    from .activity_counts import ActivityCounts
     from .cluster_engine import ClusterEngine
     from .config_manager import ConfigManager
     from .dashboard_generator import DashboardGenerator
@@ -43,13 +44,13 @@ try:
     from .parsers.base_parser import ParserResult
     from .profile_simulator import ProfileSimulator
     from .provenance import parser_export_payload
-    from .suppression_index import SuppressionIndex
     from .symbolic_logger import SymbolicLogger
     from .trend_analyzer import TrendAnalyzer
 except ImportError:
     # Fallback for development
     sys.path.append(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-    from rabbitmirror.adversarial_profiler import AdversarialProfiler
+    from rabbitmirror.activity_change import ActivityChange
+    from rabbitmirror.activity_counts import ActivityCounts
     from rabbitmirror.cluster_engine import ClusterEngine
     from rabbitmirror.config_manager import ConfigManager
     from rabbitmirror.dashboard_generator import DashboardGenerator
@@ -57,7 +58,6 @@ except ImportError:
     from rabbitmirror.parsers.base_parser import ParserResult
     from rabbitmirror.profile_simulator import ProfileSimulator
     from rabbitmirror.provenance import parser_export_payload
-    from rabbitmirror.suppression_index import SuppressionIndex
     from rabbitmirror.symbolic_logger import SymbolicLogger
     from rabbitmirror.trend_analyzer import TrendAnalyzer
 
@@ -301,7 +301,7 @@ class RabbitMirrorTUI(App):
                     yield Static(
                         (
                             "RabbitMirror analyzes your YouTube watch history to detect "
-                            "algorithmic patterns,\ncontent suppression, and viewing trends. "
+                            "viewing patterns,\nactivity changes, and trends. "
                             "Get started by selecting your watch history file."
                         ),
                         id="intro-text",
@@ -323,7 +323,7 @@ class RabbitMirrorTUI(App):
                     yield Static("📋 Step 2: Parse and Analyze Your Data", id="step2")
                     yield Static(
                         "Quick Parse: Load your watch history data\n"
-                        "Quick Analysis: Run pattern detection and clustering\n"
+                        "Quick Analysis: Count activity and cluster videos\n"
                         "View Results: See analysis results and statistics",
                         id="analysis-help",
                     )
@@ -359,35 +359,35 @@ class RabbitMirrorTUI(App):
                     yield Static("🔬 Advanced Analysis Tools", id="analysis-title")
                     yield Static(
                         (
-                            "These tools help you understand YouTube's algorithmic "
-                            "influence on your viewing patterns."
+                            "These tools describe the viewing recorded in your "
+                            "watch history."
                         ),
                         id="analysis-desc",
                     )
 
-                    yield Static("🔍 Pattern Detection", id="pattern-header")
+                    yield Static("🔢 Counts and Groups", id="counts-header")
                     yield Static(
                         (
-                            "Detect Patterns: Identifies algorithmic manipulation "
-                            "patterns in your recommendations"
+                            "Count Activity: Counts repeats, rapid starts, sessions "
+                            "and viewing times"
                         ),
-                        id="pattern-desc",
+                        id="counts-desc",
                     )
                     with Horizontal():
-                        yield Button("🎯 Detect Patterns", id="detect-patterns")
+                        yield Button("🔢 Count Activity", id="activity-counts")
                         yield Button("🔄 Cluster Videos", id="cluster-videos")
 
                     yield Static("📉 Content Analysis", id="content-header")
                     yield Static(
                         (
-                            "Analyze Suppression: Detects if certain content types are "
-                            "being suppressed\nTrend Analysis: Shows how your viewing "
+                            "Compare Activity: Compares your last two 30-day periods"
+                            "\nTrend Analysis: Shows how your viewing "
                             "patterns change over time"
                         ),
                         id="content-desc",
                     )
                     with Horizontal():
-                        yield Button("📉 Analyze Suppression", id="analyze-suppression")
+                        yield Button("📉 Compare Activity", id="activity-change")
                         yield Button("📊 Trend Analysis", id="trend-analysis")
 
                     yield Static("📋 Advanced Tools", id="advanced-header")
@@ -402,13 +402,10 @@ class RabbitMirrorTUI(App):
 
                     yield Static("⚙️ Analysis Options", id="options-title")
                     yield Static(
-                        "Threshold: Sensitivity for pattern detection (0.1-1.0)\n"
                         "Format: Output format for exported data",
                         id="options-desc",
                     )
                     with Horizontal():
-                        yield Label("Threshold:")
-                        yield Input(placeholder="0.7", id="threshold-input")
                         yield Label("Format:")
                         yield Input(placeholder="json", id="format-input")
 
@@ -457,18 +454,6 @@ class RabbitMirrorTUI(App):
                         yield Label("Default Format:")
                         yield Input(placeholder="json", id="default-format")
 
-                    yield Static("🎯 Analysis Settings", id="analysis-settings-header")
-                    yield Static(
-                        (
-                            "Set the default sensitivity threshold for pattern detection "
-                            "(0.1 = sensitive, 1.0 = strict)."
-                        ),
-                        id="analysis-settings-desc",
-                    )
-                    with Horizontal():
-                        yield Label("Analysis Threshold:")
-                        yield Input(placeholder="0.7", id="default-threshold")
-
                     yield Button(
                         "💾 Save Settings", id="save-settings", variant="success"
                     )
@@ -493,10 +478,6 @@ class RabbitMirrorTUI(App):
                 self.query_one("#default-format", Input).value = str(
                     settings["default_format"]
                 )
-            if "default_threshold" in settings:
-                self.query_one("#default-threshold", Input).value = str(
-                    settings["default_threshold"]
-                )
 
         except Exception as e:
             self.logger.log_error("SettingsError", e)
@@ -513,12 +494,12 @@ class RabbitMirrorTUI(App):
             self.quick_analysis()
         elif button_id == "view-results":
             self.view_results()
-        elif button_id == "detect-patterns":
-            self.detect_patterns()
+        elif button_id == "activity-counts":
+            self.count_activity()
         elif button_id == "cluster-videos":
             self.cluster_videos()
-        elif button_id == "analyze-suppression":
-            self.analyze_suppression()
+        elif button_id == "activity-change":
+            self.compare_activity()
         elif button_id == "simulate-profile":
             self.simulate_profile()
         elif button_id == "trend-analysis":
@@ -624,9 +605,8 @@ class RabbitMirrorTUI(App):
         try:
             self.notify("🔄 Running quick analysis...", severity="information")
 
-            # Quick pattern detection
-            profiler = AdversarialProfiler()
-            patterns = profiler.identify_adversarial_patterns(self.current_data)
+            # Quick activity counts
+            counts = ActivityCounts().count(self.current_data)
 
             # Quick clustering
             cluster_engine = ClusterEngine()
@@ -634,7 +614,7 @@ class RabbitMirrorTUI(App):
 
             # Store results
             self.analysis_results = {
-                "patterns": patterns,
+                "activity_counts": counts,
                 "clusters": clusters,
                 "analysis_time": datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
             }
@@ -642,9 +622,8 @@ class RabbitMirrorTUI(App):
             # Update results table
             self.update_results_table(
                 {
-                    "patterns_found": sum(
-                        len(events) for events in patterns.get("patterns", {}).values()
-                    ),
+                    "repeat_views": counts["repeat_views"],
+                    "sessions": counts["sessions"],
                     "clusters_found": clusters["cluster_info"]["total_clusters"],
                     "analysis_complete": "✅ Yes",
                 }
@@ -667,35 +646,29 @@ class RabbitMirrorTUI(App):
 
         self.push_screen(ResultsViewer("Analysis Results", self.analysis_results))
 
-    def detect_patterns(self) -> None:
-        """Detect adversarial patterns"""
+    def count_activity(self) -> None:
+        """Count repeats, rapid starts, sessions and viewing times"""
         if not self.current_data:
             self.notify("Please parse a file first!", severity="error")
             return
 
         try:
-            self.notify("🔍 Detecting patterns...", severity="information")
+            self.notify("🔢 Counting activity...", severity="information")
 
-            # Get threshold from input
-            threshold_input = self.query_one("#threshold-input", Input)
-            threshold = float(threshold_input.value) if threshold_input.value else 0.7
-
-            # Run pattern detection
-            profiler = AdversarialProfiler(similarity_threshold=threshold)
-            patterns = profiler.identify_adversarial_patterns(self.current_data)
+            counts = ActivityCounts().count(self.current_data)
 
             # Store and display results
-            self.analysis_results["patterns"] = patterns
-            self.push_screen(ResultsViewer("Pattern Detection Results", patterns))
+            self.analysis_results["activity_counts"] = counts
+            self.push_screen(ResultsViewer("Activity Counts", counts))
 
-            self.notify("✅ Pattern detection complete!", severity="success")
+            self.notify("✅ Activity counted!", severity="success")
 
         except ValueError as e:
-            self.notify(f"❌ Invalid threshold: {str(e)}", severity="warning")
-            self.logger.log_error("PatternDetectionInputError", e)
+            self.notify(f"❌ Activity input invalid: {str(e)}", severity="warning")
+            self.logger.log_error("ActivityCountsInputError", e)
         except (RuntimeError, OSError) as e:
-            self.notify(f"❌ Pattern detection failed: {str(e)}", severity="error")
-            self.logger.log_error("PatternDetectionError", e)
+            self.notify(f"❌ Activity count failed: {str(e)}", severity="error")
+            self.logger.log_error("ActivityCountsError", e)
 
     def cluster_videos(self) -> None:
         """Cluster videos"""
@@ -723,33 +696,31 @@ class RabbitMirrorTUI(App):
             self.notify(f"❌ Clustering failed: {str(e)}", severity="error")
             self.logger.log_error("ClusteringError", e)
 
-    def analyze_suppression(self) -> None:
-        """Analyze content suppression"""
+    def compare_activity(self) -> None:
+        """Compare recorded viewing in the last two periods"""
         if not self.current_data:
             self.notify("Please parse a file first!", severity="error")
             return
 
         try:
-            self.notify("📉 Analyzing suppression...", severity="information")
+            self.notify("📉 Comparing activity...", severity="information")
 
-            # Run suppression analysis
-            suppression_index = SuppressionIndex()
-            suppression = suppression_index.calculate_suppression(self.current_data)
+            change = ActivityChange().compare(self.current_data)
 
             # Store and display results
-            self.analysis_results["suppression"] = suppression
-            self.push_screen(ResultsViewer("Suppression Analysis Results", suppression))
+            self.analysis_results["activity_change"] = change
+            self.push_screen(ResultsViewer("Activity Change Results", change))
 
-            self.notify("✅ Suppression analysis complete!", severity="success")
+            self.notify("✅ Activity comparison complete!", severity="success")
 
         except ValueError as e:
             self.notify(
-                f"❌ Suppression analysis input invalid: {str(e)}", severity="warning"
+                f"❌ Activity comparison input invalid: {str(e)}", severity="warning"
             )
-            self.logger.log_error("SuppressionAnalysisInputError", e)
+            self.logger.log_error("ActivityChangeInputError", e)
         except (RuntimeError, OSError) as e:
-            self.notify(f"❌ Suppression analysis failed: {str(e)}", severity="error")
-            self.logger.log_error("SuppressionAnalysisError", e)
+            self.notify(f"❌ Activity comparison failed: {str(e)}", severity="error")
+            self.logger.log_error("ActivityChangeError", e)
 
     def simulate_profile(self) -> None:
         """Simulate viewing profile"""
@@ -821,10 +792,6 @@ class RabbitMirrorTUI(App):
             dashboard_data = dict(self.analysis_results)
             if self.current_data:
                 dashboard_data["entries"] = self.current_data
-            if "suppression" in dashboard_data:
-                dashboard_data["suppression_results"] = dashboard_data.pop(
-                    "suppression"
-                )
             generated_files = dashboard_generator.generate_dashboard(
                 dashboard_data, output_path=Path("rabbitmirror_report")
             )
@@ -956,15 +923,12 @@ class RabbitMirrorTUI(App):
             # Get values from inputs
             output_dir = self.query_one("#output-dir", Input).value
             default_format = self.query_one("#default-format", Input).value
-            default_threshold = self.query_one("#default-threshold", Input).value
 
             # Save to config
             if output_dir:
                 self.config.set("output_dir", output_dir)
             if default_format:
                 self.config.set("default_format", default_format)
-            if default_threshold:
-                self.config.set("default_threshold", default_threshold)
 
             self.notify("✅ Settings saved!", severity="success")
 
@@ -1066,9 +1030,9 @@ class RabbitMirrorTUI(App):
 4. View results and generate reports
 
 ## Analysis Tools
-- **Detect Patterns**: Find adversarial algorithm patterns
+- **Count Activity**: Count repeats, rapid starts, sessions and viewing times
 - **Cluster Videos**: Group similar videos
-- **Analyze Suppression**: Detect content suppression
+- **Compare Activity**: Compare recorded viewing in the last two 30-day periods
 - **Simulate Profile**: Generate synthetic profiles
 - **Trend Analysis**: Analyze viewing trends
 

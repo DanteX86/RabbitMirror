@@ -189,52 +189,14 @@ RabbitMirrorError
 
 ---
 
-### Adversarial Profiler (`rabbitmirror/adversarial_profiler.py`)
+### Activity Counts (`rabbitmirror/activity_counts.py`)
 
-**Purpose:** Advanced behavioral profiling and psychological pattern analysis
+**Purpose:** Count repeats, rapid starts, sessions and viewing times
 
 **Key Classes:**
-- `AdversarialProfiler`: Sophisticated behavioral analysis engine
+- `ActivityCounts`: Returns plain counts with no score or confidence value
 
-**Pattern Analysis Categories:**
-
-1. **Psychological Patterns**
-   - Content mood indicators (positive, negative, neutral)
-   - Cognitive style patterns (analytical, creative, practical)
-   - Emotional trigger detection (curiosity, urgency, controversy)
-
-2. **Motivational Patterns**
-   - Aspiration indicators
-   - Fear of missing out (FOMO) detection
-   - Reward-seeking behavior
-
-3. **Attention Patterns**
-   - Focused vs divided attention analysis
-   - Sustained attention measurement
-   - Context switching behavior
-
-4. **Social Dynamics**
-   - Collaboration vs competition preferences
-   - Support-seeking behavior
-   - Social influence patterns
-
-5. **Viewing Habits Analysis**
-   - Peak activity analysis
-   - Session pattern recognition
-   - Binge behavior detection
-   - Break pattern analysis
-
-**Advanced Features:**
-- Confidence scoring system with temporal decay
-- Multi-dimensional behavioral modeling
-- Statistical significance testing
-- Contextual pattern weighting
-
-**Thresholds and Configuration:**
-- 20+ configurable analysis parameters
-- Similarity threshold: 0.7 (cosine similarity)
-- Session gap threshold: 30 minutes
-- Chain detection threshold: 4+ videos
+**Limits:** Ordinary viewing habits can produce any of these counts. They are not evidence of automation or manipulation.
 
 ---
 
@@ -287,29 +249,14 @@ RabbitMirrorError
 
 ---
 
-### Suppression Index (`rabbitmirror/suppression_index.py`)
+### Activity Change (`rabbitmirror/activity_change.py`)
 
-**Purpose:** Content suppression detection and algorithmic bias analysis
+**Purpose:** Compare recorded viewing in two adjacent periods
 
 **Key Classes:**
-- `SuppressionIndex`: Algorithmic bias detection engine
+- `ActivityChange`: Reports record count and channel share changes, or why they are unavailable
 
-**Analysis Types:**
-- **Content Suppression**: Detection of artificially reduced content visibility
-- **Recommendation Bias**: Analysis of algorithmic recommendation patterns
-- **Algorithmic Manipulation**: Identification of non-organic viewing patterns
-
-**Detection Methods:**
-- Baseline period comparison
-- Expected vs actual distribution analysis
-- Category-specific suppression scoring
-- Temporal pattern anomaly detection
-
-**Metrics:**
-- Suppression scores (0.0-1.0 scale)
-- Statistical confidence levels
-- Category-specific bias indicators
-- Temporal consistency measures
+**Limit:** Watch history cannot show suppression or explain a change.
 
 ---
 
@@ -389,7 +336,7 @@ ParserFactory.register_parser("custom_platform", CustomParser)
 **Parsing Process:**
 1. Format validation with YouTube-specific markers
 2. BeautifulSoup HTML parsing with lxml backend
-3. Entry extraction using CSS selectors (`div.content-cell`)
+3. Entry extraction using CSS selectors (`div.content-cell`, without Takeout side cells)
 4. Individual entry parsing with error recovery
 
 **Key Methods:**
@@ -579,7 +526,7 @@ ParserFactory.register_parser("custom_platform", CustomParser)
 **Supported Schemas:**
 1. **Watch History**: Video entries with metadata validation
 2. **Cluster Analysis**: Clustering results structure validation
-3. **Suppression Analysis**: Bias detection results validation
+3. **Activity Change**: Recorded activity comparison validation
 4. **Pattern Analysis**: Behavioral pattern results validation
 
 **Validation Features:**
@@ -652,7 +599,7 @@ ParserFactory.register_parser("custom_platform", CustomParser)
 **Dashboard Types:**
 - History analysis dashboard
 - Cluster analysis visualization
-- Suppression analysis charts
+- Activity change charts
 - Pattern detection displays
 
 **Themes:**
@@ -724,7 +671,7 @@ ParserFactory.register_parser("custom_platform", CustomParser)
    - `test_parser.py`: Parser functionality testing
    - `test_cluster_engine.py`: Clustering algorithm testing
    - `test_config_manager.py`: Configuration management testing
-   - `test_adversarial_profiler.py`: Behavioral analysis testing
+   - `test_activity_counts.py`: Activity count testing
    - `test_trend_analyzer.py`: Trend analysis testing
 
 2. **Integration Tests** (`tests/integration/`):
@@ -805,7 +752,7 @@ ParserFactory.register_parser("custom_platform", CustomParser)
 **Dependency Flow:**
 ```
 CLI Layer
-├── Analysis Engines (cluster, adversarial, trend, suppression)
+├── Analysis Engines (cluster, activity counts, trend, activity change)
 ├── Parser Framework (factory → platform parsers)
 ├── Utility Modules (export, validation, logging)
 └── Database Layer (models, session management)
