@@ -64,9 +64,9 @@ defusedxml==0.7.1
     # via py-serializable
 dill==0.4.1
     # via pylint
-distlib==0.4.4
+distlib==0.4.5
     # via virtualenv
-docutils==0.22.4
+docutils==0.23.2
     # via
     #   myst-parser
     #   readme-renderer
@@ -101,7 +101,7 @@ id==1.6.1
     # via twine
 identify==2.6.20
     # via pre-commit
-idna==3.21
+idna==3.22
     # via requests
 imagesize==2.0.1
     # via sphinx
@@ -149,7 +149,7 @@ librt==0.17.0
     # via mypy
 license-expression==30.4.4
     # via cyclonedx-python-lib
-linkify-it-py==2.2.0
+linkify-it-py==2.2.3
     # via markdown-it-py
 loguru==0.8.0
     # via -r requirements.txt
@@ -159,7 +159,7 @@ mako==1.4.3
     # via alembic
 markdown==3.11.4
     # via -r requirements.txt
-markdown-it-py==4.3.0
+markdown-it-py==4.4.0
     # via
     #   mdit-py-plugins
     #   myst-parser
@@ -178,7 +178,7 @@ mccabe==0.7.0
     # via
     #   flake8
     #   pylint
-mdit-py-plugins==0.7.0
+mdit-py-plugins==0.8.0
     # via
     #   myst-parser
     #   textual
@@ -190,7 +190,7 @@ more-itertools==11.2.1
     #   jaraco-functools
 msgpack==1.2.4
     # via cachecontrol
-mypy==2.4.1
+mypy==2.5.0
     # via -r requirements-dev.txt
 mypy-extensions==1.2.0
     # via
@@ -293,7 +293,7 @@ pyjwt==2.15.1
     # via flask-jwt-extended
 pylint==4.1.5
     # via -r requirements-dev.txt
-pyparsing==3.3.3
+pyparsing==3.3.4
     # via
     #   matplotlib
     #   pip-requirements-parser
@@ -317,23 +317,23 @@ pytest-mock==3.17.0
     # via
     #   -r requirements.txt
     #   -r requirements-dev.txt
-pytest-xdist==3.8.0
+pytest-xdist==3.9.0
     # via -r requirements-dev.txt
 python-dateutil==4.0.0
     # via
     #   matplotlib
     #   pandas
-python-discovery==1.9.11
+python-discovery==1.9.15
     # via virtualenv
 pytokens==0.4.1
     # via black
-pyyaml==6.0.4
+pyyaml==6.0.5
     # via
     #   -r requirements.txt
     #   bandit
     #   myst-parser
     #   pre-commit
-qrcode==8.2
+qrcode==8.3.1
     # via -r requirements.txt
 readme-renderer==46.0
     # via twine
@@ -393,7 +393,7 @@ sphinx==9.0.4
     #   sphinxcontrib-jquery
 sphinx-autodoc-typehints==3.6.1
     # via -r requirements-dev.txt
-sphinx-rtd-theme==3.1.0
+sphinx-rtd-theme==3.1.1
     # via -r requirements-dev.txt
 sphinxcontrib-applehelp==2.0.0
     # via sphinx
@@ -440,7 +440,7 @@ types-jsonschema==4.26.0.20261006
     # via -r requirements-dev.txt
 types-pyyaml==6.0.12.20261206
     # via -r requirements-dev.txt
-types-qrcode==8.2.0.20261205
+types-qrcode==8.3.0.20261218
     # via -r requirements-dev.txt
 types-requests==2.33.0.20261030
     # via -r requirements-dev.txt
@@ -457,13 +457,13 @@ typing-extensions==4.16.0
     #   textual
 tzdata==2026.6
     # via python-dateutil
-urllib3==2.8.0
+urllib3==2.8.1
     # via
     #   id
     #   requests
     #   twine
     #   types-requests
-virtualenv==21.17.1
+virtualenv==21.19.0
     # via pre-commit
 werkzeug==3.1.9
     # via
