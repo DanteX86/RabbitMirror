@@ -44,6 +44,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added — 2026-12-23
 
+- Add `FadingInterests` and `analyze fading-interests` (draft), restoring the question
+  behind the removed suppression index: what used to be regular and has faded? It
+  compares two dated periods by count, share and weekly spread, separates regular
+  viewing from short bursts, flags thin or incomplete data, and lists the records
+  behind each finding. It does not explain why viewing changed.
 - Add `ActivityChange` and `analyze activity-change`, which compare recorded
   viewing in two adjacent, equal-length periods and report when the history cannot
   support a comparison. Results describe recorded viewing, not suppression.

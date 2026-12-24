@@ -168,6 +168,34 @@ rabbitmirror analyze activity-change watch-history.html --period 14 --output cha
 
 ---
 
+#### `fading-interests` - What Was Regular and Has Faded
+
+Compare the last few weeks with the weeks before them, and show which regular viewing has faded or disappeared. Short bursts are kept separate. It cannot explain why viewing changed.
+
+**Syntax:**
+```bash
+rabbitmirror analyze fading-interests HISTORY_FILE [OPTIONS]
+```
+
+**Arguments:**
+- `HISTORY_FILE` - Path to watch history HTML file
+
+**Options:**
+- `--weeks INTEGER` - Length in weeks of each compared period (default: 4, minimum: 2)
+- `--topics PATH` - JSON file mapping channel names to topics (default: one topic per channel)
+- `--records` - List the videos behind each finding
+- `--output, -o PATH` - Save the full result as JSON
+
+**Examples:**
+```bash
+rabbitmirror analyze fading-interests watch-history.html --records
+rabbitmirror analyze fading-interests watch-history.html --topics topics.json --weeks 8
+```
+
+See [the draft for review](docs/research/fading-interests.md) for the rules and two worked examples.
+
+---
+
 #### `activity-counts` - Recorded Activity Counts
 
 Count repeats, rapid starts, sessions and viewing times. The counts describe recorded viewing and are not evidence of automation or manipulation.
