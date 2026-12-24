@@ -4,6 +4,7 @@
 version: 2
 updates:
   # requirements-lock.txt pins the Python 3.11 environment that CI installs.
+  # requirements-docs-lock.txt pins the Python 3.13 documentation build.
   # requirements.txt, requirements-dev.txt and pyproject.toml hold the minimum
   # supported versions and should only change when a minimum really moves.
   - package-ecosystem: "pip"
