@@ -223,6 +223,8 @@ rabbitmirror analyze activity-counts watch-history.html --rapid-minutes 2 --outp
 **Input:** Watch history HTML
 **Output:** Repeat, rapid-start, session, hour and weekday counts
 
+When every record has a known UTC time, order and gaps use it, so clock changes do not affect them. Otherwise they use local time, which can be an hour out around a clock change. Hours and weekdays are always local. Set `--timezone` to give records with a local label such as EST a known UTC time.
+
 `detect-patterns` was removed and now exits with an error that names this command.
 
 ---
