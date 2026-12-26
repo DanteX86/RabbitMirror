@@ -69,7 +69,7 @@ RabbitMirror is not affiliated with, sponsored by, or endorsed by Google or YouT
 
 ### Installation
 
-For current research, install from GitHub and record the commit SHA alongside your results.
+Follow the [research installation guide](INSTALLATION.md#research-installation) to install a specific Git commit in a fresh virtual environment. Record its full SHA with your results. The current source and the [historical July 2025 release](INSTALLATION.md#historical-release) both report `1.0.0`, but the release predates the current timestamp safeguards.
 
 ### 🎯 Choose Your Interface
 
@@ -92,34 +92,9 @@ rabbitmirror analyze activity-counts your-history.html --output results.json
 
 📖 **See [TUI Guide](TUI_GUIDE.md) for detailed TUI documentation**
 
-#### Quick Installation
-```bash
-# Install from the default branch
-pip install git+https://github.com/DanteX86/RabbitMirror.git
-
-# Historical release only (July 2025)
-pip install git+https://github.com/DanteX86/RabbitMirror.git@v1.0.0
-```
-
-#### Historical downloads for reproducing earlier work
-
-1. Go to the [July 2025 release](https://github.com/DanteX86/RabbitMirror/releases/tag/v1.0.0). Its files predate the current evidence safeguards.
-2. Download either:
-   - `rabbitmirror-1.0.0-py3-none-any.whl`
-   - `rabbitmirror-1.0.0.tar.gz` (source)
-
-3. Install the downloaded file:
-```bash
-# Install wheel file
-pip install rabbitmirror-1.0.0-py3-none-any.whl
-
-# Or install source distribution
-pip install rabbitmirror-1.0.0.tar.gz
-```
-
 #### Development Installation
 
-For development or to get the latest changes:
+Use a separate environment for editable development installs.
 
 ```bash
 # Clone the repository
@@ -130,7 +105,7 @@ cd RabbitMirror
 pip install -e .
 
 # Or install with development dependencies
-pip install -e .[dev]
+pip install -e ".[dev]"
 ```
 
 ### Getting Your YouTube Watch History
@@ -442,11 +417,7 @@ Counts features of recorded viewing:
 Ordinary habits such as replaying music can produce any of these counts. They do not show automation, manipulation, or why a video was recommended.
 
 ### 2. **Content Clustering**
-Groups similar videos based on:
-- Title similarity
-- Temporal patterns
-- Viewing frequency
-- Content categories
+RabbitMirror converts video titles into TF-IDF vectors and groups similar titles with DBSCAN. It labels unclustered entries as `noise`. Repeated records can affect cluster density. The engine uses only the title field and has no separate inputs for viewing frequency, timestamps or content categories.
 
 ### 3. **Activity Change**
 Compares the last `--period` days of the history with the same number of days before them:
@@ -464,24 +435,20 @@ Generates synthetic profiles for:
 
 ## 📊 Sample Output
 
-These examples are illustrative, not measured findings. Check the output of your installed version for its current schema and interpret heuristic scores using the evidence limits above.
+These examples show selected fields with illustrative values.
 
 ### Cluster Analysis
+
+The `clusters` field groups the original entries by label. The corresponding `cluster_info` summary counts noise points separately from clusters.
+
 ```json
 {
-  "clusters": [
-    {
-      "id": 0,
-      "size": 25,
-      "dominant_theme": "Machine Learning",
-      "videos": ["video1", "video2", "..."],
-      "characteristics": {
-        "avg_watch_time": "15:30",
-        "peak_hours": ["19:00", "21:00"],
-        "common_keywords": ["python", "neural", "networks"]
-      }
-    }
-  ]
+  "cluster_info": {
+    "total_clusters": 2,
+    "noise_points": 3,
+    "total_entries": 18,
+    "cluster_sizes": {"cluster_0": 9, "cluster_1": 6, "noise": 3}
+  }
 }
 ```
 

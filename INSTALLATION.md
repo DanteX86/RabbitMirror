@@ -1,40 +1,40 @@
 # RabbitMirror Installation Guide
 
-## Install from GitHub
+## Research installation
 
-RabbitMirror is available on GitHub and can be installed directly using pip.
+Use Git and Python 3.11 or later. The current source and the July 2025 release both report `1.0.0`. Use a fresh virtual environment for each revision and keep the full commit SHA with your results.
 
-### Quick Installation
+In a new working directory on macOS or Linux, resolve `main` once and install that exact commit. To repeat a run, replace the `revision=` line with the full SHA you recorded, for example `revision=69dac71db465b95ed4ccffdb7a06fed3d27a60a4`.
 
 ```bash
-# Install latest version from GitHub
-pip install git+https://github.com/DanteX86/RabbitMirror.git
-
-# Or install a specific version
-pip install git+https://github.com/DanteX86/RabbitMirror.git@v1.0.0
+repo=https://github.com/DanteX86/RabbitMirror.git
+revision=$(git ls-remote --exit-code "$repo" refs/heads/main | cut -f1)
+printf 'Research commit %s\n' "${revision:?Missing commit SHA}"
+python3 -m venv .venv-research
+source .venv-research/bin/activate
+python -m pip install "rabbitmirror @ git+${repo}@${revision}"
+python -m pip freeze | grep -i '^rabbitmirror @'
 ```
 
-### Download and Install
+Check that the installed revision shown by `pip freeze` matches `$revision` before analyzing data. Record the Python version and dependencies as well. The SHA identifies the source code only.
 
-You can also download the distribution files from GitHub releases:
+## Historical release
 
-1. Go to [Releases](https://github.com/DanteX86/RabbitMirror/releases)
-2. Download either:
-   - `rabbitmirror-1.0.0-py3-none-any.whl` (recommended)
-   - `rabbitmirror-1.0.0.tar.gz` (source)
+Use the [July 14, 2025 release](https://github.com/DanteX86/RabbitMirror/releases/tag/v1.0.0) only to reproduce earlier work. The tag declared Python 3.9 or later. Its parser could substitute the current time for missing or invalid timestamps.
 
-3. Install the downloaded file:
+In a separate terminal, create a fresh environment for the commit tagged `v1.0.0`:
+
 ```bash
-# Install wheel file
-pip install rabbitmirror-1.0.0-py3-none-any.whl
-
-# Or install source distribution
-pip install rabbitmirror-1.0.0.tar.gz
+python3 -m venv .venv-historical
+source .venv-historical/bin/activate
+python -m pip install "rabbitmirror @ git+https://github.com/DanteX86/RabbitMirror.git@215c2be622abf3cf008709e44cb326eb2f7f3d5d"
 ```
 
-### Development Installation
+If the original run used the release wheel (`rabbitmirror-1.0.0-py3-none-any.whl`) or source archive (`rabbitmirror-1.0.0.tar.gz`), install that downloaded file in its own fresh environment instead. Record the filename and SHA-256 digest.
 
-For development or to get the latest changes:
+## Development Installation
+
+Use a separate environment for editable development installs. Local edits change the code that runs.
 
 ```bash
 # Clone the repository
@@ -50,7 +50,7 @@ pip install -e ".[dev]"
 
 ## Verify Installation
 
-After installation, verify it works:
+In the activated research environment, check the current CLI and parser help. The version string alone cannot identify the revision.
 
 ```bash
 # Check version
@@ -60,59 +60,37 @@ rabbitmirror --version
 rabbitmirror --help
 
 # Test basic functionality
-rabbitmirror parse --help
+rabbitmirror process parse --help
 ```
-
-## Requirements
-
-- Python 3.11+
-- Dependencies are automatically installed with pip
 
 ## Optional Dependencies
 
-Install additional features:
+To include an extra, use one of these commands in place of the research install command, with the same `repo` and `revision` values:
 
 ```bash
 # Web interface
-pip install "rabbitmirror[web] @ git+https://github.com/DanteX86/RabbitMirror.git"
+python -m pip install "rabbitmirror[web] @ git+${repo}@${revision:?Missing commit SHA}"
 
 # Development tools
-pip install "rabbitmirror[dev] @ git+https://github.com/DanteX86/RabbitMirror.git"
+python -m pip install "rabbitmirror[dev] @ git+${repo}@${revision:?Missing commit SHA}"
 
 # All features
-pip install "rabbitmirror[all] @ git+https://github.com/DanteX86/RabbitMirror.git"
+python -m pip install "rabbitmirror[all] @ git+${repo}@${revision:?Missing commit SHA}"
 ```
 
 ## Troubleshooting
 
 ### Installation Issues
 
-If you encounter issues:
-
-1. **Update pip**: `pip install --upgrade pip`
-2. **Use virtual environment**:
-   ```bash
-   python -m venv venv
-   source venv/bin/activate  # On Windows: venv\Scripts\activate
-   pip install git+https://github.com/DanteX86/RabbitMirror.git
-   ```
+Check that `python -m pip --version` points to the intended environment. If necessary, update pip there with `python -m pip install --upgrade pip`.
 
 ### Permission Issues
 
-On macOS/Linux, you might need to use `--user`:
-```bash
-pip install --user git+https://github.com/DanteX86/RabbitMirror.git
-```
+Create the virtual environment in a directory you can write to. On Windows, use `.venv-research\Scripts\activate.bat` in Command Prompt to activate it.
 
 ### Dependency Conflicts
 
-If you have conflicts with existing packages:
-```bash
-# Install in a fresh virtual environment
-python -m venv fresh_env
-source fresh_env/bin/activate
-pip install git+https://github.com/DanteX86/RabbitMirror.git
-```
+Run `python -m pip check`. If dependencies conflict, repeat the [research installation](#research-installation) in a new directory with the SHA you recorded.
 
 ## Getting Started
 

@@ -207,7 +207,6 @@ requires-python = ">=3.11"
 
 ### **Getting Help**
 - GitHub Issues: For bug reports and feature requests
-- GitHub Discussions: For questions and community
 - Maintainer: [Robert J. Ritter](https://github.com/DanteX86)
 
 ### **Contributing**
