@@ -1,6 +1,15 @@
 # 🚀 RabbitMirror - Publication Package
 
-**Ready for PyPI Publication** | **Version 1.0.0** | **Date: 2025-07-14**
+Robert J. Ritter maintains RabbitMirror as an independent research project at Augustus InfoSec Research Laboratory. It describes recorded YouTube viewing activity. Watch history alone cannot establish suppression, manipulation, or why a video was recommended.
+
+**Current source.** [`pyproject.toml`](pyproject.toml) requires Python 3.11 or later. For research, follow the [source installation instructions](README.md#installation) and record the commit SHA. The [July 14, 2025 GitHub release](https://github.com/DanteX86/RabbitMirror/releases/tag/v1.0.0) shares the `1.0.0` version string but [declared Python 3.9 or later](https://github.com/DanteX86/RabbitMirror/blob/v1.0.0/pyproject.toml).
+
+**Publication status.** PyPI availability and release readiness for the current source are unverified. Report test, coverage, security and build results against the exact revision reviewed.
+
+<details>
+<summary>Archived 2025 packaging plan and checklist</summary>
+
+The checkmarks record historical claims. The `v1.0.0` tag already exists. Do not run these commands for a new release.
 
 ## 📦 Package Contents
 
@@ -27,16 +36,16 @@
 - `scripts/release.sh` - Automated release script
 - `.pre-commit-config.yaml` - Code quality hooks
 
-### ✅ **Quality Assurance**
-- All tests passing (523/524 tests)
+### **Historical QA claims (unverified)**
+- The 2025 notes report 523 of 524 tests passing.
 - 80% code coverage
 - Security scan passed (0 vulnerabilities)
 - Type checking passed (mypy)
 - Package validation passed (twine check)
 
-## 🔧 Publication Instructions
+## 🔧 Historical publication instructions
 
-### **Option 1: Automated Release (Recommended)**
+### **Option 1: Automated Release**
 ```bash
 # Make release script executable
 chmod +x scripts/release.sh
@@ -83,7 +92,7 @@ gh release create v1.0.0 dist/*.tar.gz dist/*.whl \
 ## 🎯 Pre-Publication Checklist
 
 ### **Essential Requirements**
-- [x] All tests pass (523/524 tests passing)
+- [ ] All tests pass (523/524 reported)
 - [x] No security vulnerabilities (bandit scan clean)
 - [x] Package builds successfully
 - [x] CLI works correctly (`rabbitmirror --help`)
@@ -100,7 +109,7 @@ gh release create v1.0.0 dist/*.tar.gz dist/*.whl \
 - [x] Examples provided
 - [x] Distribution packages validated
 
-### **Publication Ready**
+### **Package metadata checklist**
 - [x] PyPI metadata complete
 - [x] Package description formatted
 - [x] Keywords and classifiers set
@@ -108,20 +117,23 @@ gh release create v1.0.0 dist/*.tar.gz dist/*.whl \
 - [x] Entry points configured
 - [x] Package data included
 
-## 📋 Package Metadata
+</details>
+
+## 📋 Current package metadata
 
 ```toml
+[project]
 name = "rabbitmirror"
 version = "1.0.0"
-description = "Advanced YouTube Watch History Analysis Tool"
-author = "RabbitMirror Development Team"
-license = "MIT"
-python_requires = ">=3.9"
+description = "YouTube watch-history analysis for digital investigations"
+authors = [{name = "Robert J. Ritter"}]
+license = {text = "MIT"}
+requires-python = ">=3.11"
 ```
 
 ### **Key Features**
-- **Privacy-First**: All processing happens locally
-- **Comprehensive Analysis**: Pattern detection, clustering, suppression analysis
+- **Local analysis** of user-provided watch-history exports
+- **Descriptive analysis** of activity counts, title clusters and changes in recorded viewing
 - **Multiple Formats**: JSON, CSV, YAML, Excel export
 - **CLI Interface**: Full command-line interface
 - **Web Interface**: Optional Flask-based web UI
@@ -136,10 +148,6 @@ python_requires = ">=3.9"
 
 ## 🔗 Distribution Links
 
-### **PyPI Package**
-- Production: https://pypi.org/project/rabbitmirror/
-- Test: https://test.pypi.org/project/rabbitmirror/
-
 ### **GitHub Repository**
 - Main: https://github.com/DanteX86/RabbitMirror
 - Releases: https://github.com/DanteX86/RabbitMirror/releases
@@ -151,14 +159,17 @@ python_requires = ">=3.9"
 - Contributing: CONTRIBUTING.md
 - Changelog: CHANGELOG.md
 
+<details>
+<summary>Archived 2025 outreach plan and proposed metrics</summary>
+
 ## 📈 Post-Publication Tasks
 
 ### **Immediate (Day 1)**
-1. ✅ Verify PyPI package page
-2. ✅ Test installation from PyPI
-3. ✅ Update project URLs
-4. ✅ Announce on social media
-5. ✅ Submit to Python Weekly
+1. Verify PyPI package page
+2. Test installation from PyPI
+3. Update project URLs
+4. Announce on social media
+5. Submit to Python Weekly
 
 ### **Short-term (Week 1)**
 1. Monitor for user issues
@@ -190,12 +201,14 @@ python_requires = ">=3.9"
 - Community adoption
 - Academic partnerships
 
+</details>
+
 ## 📞 Support & Contact
 
 ### **Getting Help**
 - GitHub Issues: For bug reports and feature requests
 - GitHub Discussions: For questions and community
-- Email: dev@rabbitmirror.com
+- Maintainer: [Robert J. Ritter](https://github.com/DanteX86)
 
 ### **Contributing**
 - See CONTRIBUTING.md for detailed guidelines
@@ -210,14 +223,4 @@ python_requires = ">=3.9"
 - Attribution required
 
 ### **Privacy**
-- No data collection or telemetry
-- All processing happens locally
-- User data never leaves their machine
-
----
-
-**RabbitMirror v1.0.0 is ready for publication! 🚀**
-
-The package has been thoroughly tested, documented, and prepared for public release. All quality checks have passed, and the distribution packages are ready for upload to PyPI.
-
-For any questions or issues with the publication process, please refer to the documentation or contact the development team.
+Keep personal exports and provenance files private. Review reports before sharing and consider who can access any web deployment or external integration. See the [README](README.md) for evidence limits and privacy guidance.

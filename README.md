@@ -10,7 +10,6 @@
 [![Tests](https://github.com/DanteX86/RabbitMirror/actions/workflows/test.yml/badge.svg)](https://github.com/DanteX86/RabbitMirror/actions/workflows/test.yml)
 [![Python](https://img.shields.io/badge/python-3.11+-blue.svg)](https://www.python.org/downloads/)
 [![License](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
-[![PyPI](https://img.shields.io/pypi/v/rabbitmirror.svg)](https://pypi.org/project/rabbitmirror/)
 
 RabbitMirror is a Python project for examining YouTube watch-history exports. It parses recorded activity, groups similar video titles, summarizes viewing patterns, and exports results for review. The repository includes command-line, terminal, and web interface components for exploring those records.
 
@@ -70,7 +69,7 @@ RabbitMirror is not affiliated with, sponsored by, or endorsed by Google or YouT
 
 ### Installation
 
-RabbitMirror can be installed directly from GitHub.
+For current research, install from GitHub and record the commit SHA alongside your results.
 
 ### 🎯 Choose Your Interface
 
@@ -95,17 +94,18 @@ rabbitmirror analyze activity-counts your-history.html --output results.json
 
 #### Quick Installation
 ```bash
-# Install latest version from GitHub
+# Install from the default branch
 pip install git+https://github.com/DanteX86/RabbitMirror.git
 
-# Or install a specific version
+# Historical release only (July 2025)
 pip install git+https://github.com/DanteX86/RabbitMirror.git@v1.0.0
 ```
 
-#### Download and Install
-1. Go to [Releases](https://github.com/DanteX86/RabbitMirror/releases)
+#### Historical downloads for reproducing earlier work
+
+1. Go to the [July 2025 release](https://github.com/DanteX86/RabbitMirror/releases/tag/v1.0.0). Its files predate the current evidence safeguards.
 2. Download either:
-   - `rabbitmirror-1.0.0-py3-none-any.whl` (recommended)
+   - `rabbitmirror-1.0.0-py3-none-any.whl`
    - `rabbitmirror-1.0.0.tar.gz` (source)
 
 3. Install the downloaded file:
