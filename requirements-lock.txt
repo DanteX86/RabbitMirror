@@ -225,10 +225,7 @@ pathspec==1.1.1
     #   black
     #   mypy
 pillow==13.0.0
-    # via
-    #   matplotlib
-    #   qrcode
-    #   types-qrcode
+    # via matplotlib
 pip-api==0.0.35
     # via pip-audit
 pip-audit==2.10.1
@@ -313,8 +310,6 @@ pyyaml==6.0.4
     #   -r requirements.txt
     #   bandit
     #   pre-commit
-qrcode==8.2
-    # via -r requirements.txt
 readme-renderer==46.0
     # via twine
 redis==8.2.0
@@ -353,6 +348,8 @@ scipy==1.17.1
     #   scikit-learn
 secretstorage==3.5.0
     # via keyring
+segno==1.6.6
+    # via -r requirements.txt
 setuptools==84.2.1
     # via -r requirements-dev.txt
 sortedcontainers==2.4.0
@@ -389,8 +386,6 @@ types-html5lib==1.1.11.20260518
 types-jsonschema==4.26.0.20261006
     # via -r requirements-dev.txt
 types-pyyaml==6.0.12.20261206
-    # via -r requirements-dev.txt
-types-qrcode==8.2.0.20261205
     # via -r requirements-dev.txt
 types-requests==2.33.0.20261030
     # via -r requirements-dev.txt

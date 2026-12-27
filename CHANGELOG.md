@@ -12,6 +12,11 @@ and `detect-patterns` with `activity-counts` in the `rabbitmirror analyze` comma
 group. Both replacements describe recorded viewing. Earlier suppression and risk
 scores are invalid. Preserve original sources and rerun affected analyses.
 
+### Changed — 2026-12-26
+
+- Generate QR codes with Segno. The standard installation no longer requires
+  Pillow. PNG output retains the selected color, scale and error correction.
+
 ### Changed — 2026-12-24
 
 - **Breaking:** Drop support for Python 3.9 and 3.10, which have reached end of
