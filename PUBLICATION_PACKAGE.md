@@ -2,9 +2,9 @@
 
 Robert J. Ritter maintains RabbitMirror as an independent research project at Augustus InfoSec Research Laboratory. It describes recorded YouTube viewing activity. Watch history alone cannot establish suppression, manipulation, or why a video was recommended.
 
-**Current source.** [`pyproject.toml`](pyproject.toml) requires Python 3.11 or later. For research, follow the [source installation instructions](README.md#installation) and record the commit SHA. The [July 14, 2025 GitHub release](https://github.com/DanteX86/RabbitMirror/releases/tag/v1.0.0) shares the `1.0.0` version string but [declared Python 3.9 or later](https://github.com/DanteX86/RabbitMirror/blob/v1.0.0/pyproject.toml).
+**Current source.** [`pyproject.toml`](pyproject.toml) requires Python 3.11 or later. For research, follow the [source installation instructions](README.md#installation) and record the commit SHA. The [July 14, 2025 GitHub release](https://github.com/DanteX86/RabbitMirror/releases/tag/v1.0.0) (`v1.0.0`) [declared Python 3.9 or later](https://github.com/DanteX86/RabbitMirror/blob/v1.0.0/pyproject.toml).
 
-**Publication status.** PyPI availability and release readiness for the current source are unverified. Report test, coverage, security and build results against the exact revision reviewed.
+**Release verification.** Check [GitHub Releases](https://github.com/DanteX86/RabbitMirror/releases) and [PyPI](https://pypi.org/project/rabbitmirror/) for the version and files available from each service. Report test, coverage, security and build results against the exact revision reviewed.
 
 <details>
 <summary>Archived 2025 packaging plan and checklist</summary>
@@ -124,7 +124,7 @@ gh release create v1.0.0 dist/*.tar.gz dist/*.whl \
 ```toml
 [project]
 name = "rabbitmirror"
-version = "1.0.0"
+version = "2.0.0"
 description = "YouTube watch-history analysis for digital investigations"
 authors = [{name = "Robert J. Ritter"}]
 license = {text = "MIT"}

@@ -2,7 +2,7 @@
 
 ## Research installation
 
-Use Git and Python 3.11 or later. The current source and the July 2025 release both report `1.0.0`. Use a fresh virtual environment for each revision and keep the full commit SHA with your results.
+Use Git and Python 3.11 or later. RabbitMirror 2.0.0 supersedes the July 2025 release. Some earlier development builds also reported `1.0.0`. Use a fresh virtual environment for each revision and keep the full commit SHA with your results.
 
 In a new working directory on macOS or Linux, resolve `main` once and install that exact commit. To repeat a run, replace the `revision=` line with the full SHA you recorded, for example `revision=69dac71db465b95ed4ccffdb7a06fed3d27a60a4`.
 

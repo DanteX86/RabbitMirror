@@ -1,6 +1,14 @@
 name: Publish to PyPI
 
 on:
+  # Validate release candidates without publishing or entering a PyPI environment.
+  push:
+    branches: [main, 'release/**']
+    paths:
+      - pyproject.toml
+      - setup.py
+      - 'requirements*.txt'
+      - .github/workflows/publish.yml
   release:
     types: [published]
   workflow_dispatch:
@@ -38,6 +46,7 @@ jobs:
         pytest tests/ -v --cov=rabbitmirror --cov-report=xml
 
     - name: Upload coverage to Codecov
+      if: github.event_name != 'push'
       uses: codecov/codecov-action@v6
       with:
         token: ${{ secrets.CODECOV_TOKEN }}
@@ -133,6 +142,44 @@ jobs:
       run: |
         twine check dist/*
 
+    - name: Verify package contents and version
+      run: |
+        python - <<'PY'
+        from email.parser import BytesParser
+        from pathlib import Path
+        import tarfile
+        import tomllib
+        import zipfile
+
+        version = tomllib.loads(Path("pyproject.toml").read_text())["project"]["version"]
+        stem = "rabbitmirror-" + version
+        dist = Path("dist")
+        assert sorted(p.name for p in dist.iterdir()) == [
+            stem + "-py3-none-any.whl", stem + ".tar.gz"
+        ]
+        with zipfile.ZipFile(dist / (stem + "-py3-none-any.whl")) as whl:
+            assert whl.testzip() is None
+            meta = whl.read(stem + ".dist-info/METADATA")
+            wheel_files = set(whl.namelist())
+            for name in ("__init__.py", "cli.py", "parsers/youtube_parser.py",
+                         "web/templates/analysis.html", "tui.css"):
+                path = "rabbitmirror/" + name
+                assert whl.read(path) == Path(path).read_bytes(), path
+        with tarfile.open(dist / (stem + ".tar.gz")) as src:
+            pkg_info = src.extractfile(stem + "/PKG-INFO").read()
+            source_files = {p.partition("/")[2] for p in src.getnames()}
+        for raw in (meta, pkg_info):
+            msg = BytesParser().parsebytes(raw)
+            assert msg["Name"] == "rabbitmirror"
+            assert msg["Version"] == version
+            assert msg["Requires-Python"] == ">=3.11"
+        for path in wheel_files | source_files:
+            assert not path.startswith(("analysis_results/", "exports/", "reports/", "logs/")), path
+            assert not path.endswith((".db", ".sqlite", ".sqlite3", ".env", ".provenance.json")), path
+        print("Verified wheel and source metadata for", version)
+        PY
+        sha256sum dist/*
+
     - name: Upload build artifacts
       uses: actions/upload-artifact@v7
       with:
@@ -140,6 +187,7 @@ jobs:
         path: dist/
 
   publish:
+    if: github.event_name == 'release' || github.event_name == 'workflow_dispatch'
     name: Publish Package
     runs-on: ubuntu-24.04
     needs: [build]

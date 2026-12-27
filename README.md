@@ -69,7 +69,7 @@ RabbitMirror is not affiliated with, sponsored by, or endorsed by Google or YouT
 
 ### Installation
 
-Follow the [research installation guide](INSTALLATION.md#research-installation) to install a specific Git commit in a fresh virtual environment. Record its full SHA with your results. The current source and the [historical July 2025 release](INSTALLATION.md#historical-release) both report `1.0.0`, but the release predates the current timestamp safeguards.
+Follow the [research installation guide](INSTALLATION.md#research-installation) to install a specific Git commit in a fresh virtual environment. Record its full SHA with your results. RabbitMirror 2.0.0 requires Python 3.11 or later. The [historical July 2025 release](INSTALLATION.md#historical-release) predates the current timestamp safeguards.
 
 ### 🎯 Choose Your Interface
 
