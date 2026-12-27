@@ -77,7 +77,15 @@ jobs:
         # Audit the runtime dependencies that users of the package install.
         pip-audit -r requirements.txt --format json --output pip-audit-report.json
 
+    - name: Summarize dependency findings
+      if: always() && hashFiles('pip-audit-report.json') != ''
+      run: |
+        jq -r '.dependencies[] | . as $pkg | .vulns[] |
+          [$pkg.name, $pkg.version, .id, (.aliases | join(",")), (.fix_versions | join(","))] |
+          @tsv' pip-audit-report.json
+
     - name: Upload security reports
+      if: always()
       uses: actions/upload-artifact@v7
       with:
         name: security-reports
