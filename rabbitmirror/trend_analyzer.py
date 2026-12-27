@@ -12,6 +12,8 @@ from typing import Any, Dict, List, Optional
 
 import numpy as np
 
+from .record_times import utc_times
+
 
 @dataclass
 class TrendMetric:
@@ -206,17 +208,14 @@ class TrendAnalyzer:
         if not timestamped_entries:
             return 1  # Assume single session if no timestamp data
 
-        # Sort entries by timestamp
-        sorted_entries = sorted(
-            timestamped_entries, key=lambda x: datetime.fromisoformat(x["timestamp"])
+        times = sorted(
+            utc_times(timestamped_entries)
+            or [datetime.fromisoformat(e["timestamp"]) for e in timestamped_entries]
         )
 
         sessions = 1
-        for i in range(1, len(sorted_entries)):
-            current_time = datetime.fromisoformat(sorted_entries[i]["timestamp"])
-            prev_time = datetime.fromisoformat(sorted_entries[i - 1]["timestamp"])
-
-            gap_minutes = (current_time - prev_time).total_seconds() / 60
+        for earlier, later in zip(times, times[1:]):
+            gap_minutes = (later - earlier).total_seconds() / 60
             if gap_minutes > gap_threshold:
                 sessions += 1
 
