@@ -7,7 +7,7 @@ YouTube watch history. It parses exports, groups similar videos, and describes
 recorded viewing. It cannot show why a video was recommended.
 """
 
-__version__ = "1.0.0"
+__version__ = "2.0.0"
 __author__ = "RabbitMirror Development Team"
 __email__ = "dev@rabbitmirror.com"
 __license__ = "MIT"

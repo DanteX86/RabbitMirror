@@ -20,7 +20,7 @@ if requirements_path.exists():
 
 setup(
     name="rabbitmirror",
-    version="1.0.0",
+    version="2.0.0",
     author="Robert J. Ritter",
     description="YouTube watch-history analysis for digital investigations",
     long_description=long_description,

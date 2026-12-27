@@ -1,10 +1,10 @@
 [build-system]
-requires = ["setuptools>=45", "wheel", "setuptools_scm[toml]>=6.2"]
+requires = ["setuptools>=45", "wheel"]
 build-backend = "setuptools.build_meta"
 
 [project]
 name = "rabbitmirror"
-version = "1.0.0"
+version = "2.0.0"
 description = "YouTube watch-history analysis for digital investigations"
 readme = "README.md"
 license = {text = "MIT"}
@@ -38,7 +38,7 @@ dependencies = [
     "pandas",
     "beautifulsoup4",
     "lxml",
-    "qrcode[pil]",
+    "segno>=1.6.6",
     "markdown",
     "click>=8.0.0",
     "click-aliases>=1.0.4",

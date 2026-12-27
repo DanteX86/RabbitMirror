@@ -20,6 +20,7 @@ else:
     except ModuleNotFoundError:
         from click import Group as _AliasedBase
 
+from . import __version__
 from .activity_change import ActivityChange
 from .activity_counts import ActivityCounts
 from .cluster_engine import ClusterEngine
@@ -73,7 +74,7 @@ class AliasedGroup(_AliasedBase):
 
 
 @click.group(cls=AliasedGroup, invoke_without_command=True)
-@click.version_option(version="1.0.0", prog_name="RabbitMirror")
+@click.version_option(version=__version__, prog_name="RabbitMirror")
 @click.option(
     "--timezone",
     envvar=TIMEZONE_VARIABLE,

@@ -118,8 +118,6 @@ packaging==26.4
     #   sphinx
 pandas==3.1.2
     # via rabbitmirror (pyproject.toml)
-pillow==13.0.0
-    # via qrcode
 platformdirs==4.16.0
     # via textual
 plotly==7.3.0
@@ -140,8 +138,6 @@ pyyaml==6.0.5
     # via
     #   rabbitmirror (pyproject.toml)
     #   myst-parser
-qrcode==8.3.1
-    # via rabbitmirror (pyproject.toml)
 redis==8.2.1
     # via rabbitmirror (pyproject.toml)
 referencing==0.37.0
@@ -166,6 +162,8 @@ scipy==1.18.1
     # via
     #   rabbitmirror (pyproject.toml)
     #   scikit-learn
+segno==1.6.6
+    # via rabbitmirror (pyproject.toml)
 snowballstemmer==3.2.1
     # via sphinx
 soupsieve==4.1.6

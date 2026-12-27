@@ -1,3 +1,4 @@
+import struct
 from pathlib import Path
 
 import pytest
@@ -35,6 +36,16 @@ class TestQRGenerator:
         assert Path(output_path).exists()
         assert Path(output_path).suffix == ".png"
         assert Path(output_path).parent == temp_qr_dir
+
+    def test_colored_png_dimensions(self, temp_qr_dir):
+        generator = QRGenerator(output_dir=temp_qr_dir, size=4, color="#2468ac")
+        path = generator.generate_qr("test", "color.png")
+        data = Path(path).read_bytes()
+        assert data.startswith(b"\x89PNG\r\n\x1a\n")
+        # A version 1 QR has 21 modules plus a four-module border on each side.
+        assert struct.unpack(">II", data[16:24]) == (116, 116)
+        assert b"PLTE" in data
+        assert bytes.fromhex("2468ac") in data
 
     def test_generate_qr_custom_filename(self, temp_qr_dir):
         """Test QR code generation with custom filename."""

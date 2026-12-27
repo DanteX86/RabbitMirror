@@ -1,6 +1,16 @@
 name: Publish to PyPI
 
 on:
+  # Validate release candidates without publishing or entering a PyPI environment.
+  push:
+    branches: [main, 'release/**']
+    paths:
+      - pyproject.toml
+      - setup.py
+      - MANIFEST.in
+      - CHANGELOG.md
+      - 'requirements*.txt'
+      - .github/workflows/publish.yml
   release:
     types: [published]
   workflow_dispatch:
@@ -38,6 +48,7 @@ jobs:
         pytest tests/ -v --cov=rabbitmirror --cov-report=xml
 
     - name: Upload coverage to Codecov
+      if: github.event_name != 'push'
       uses: codecov/codecov-action@v6
       with:
         token: ${{ secrets.CODECOV_TOKEN }}
@@ -68,7 +79,15 @@ jobs:
         # Audit the runtime dependencies that users of the package install.
         pip-audit -r requirements.txt --format json --output pip-audit-report.json
 
+    - name: Summarize dependency findings
+      if: always() && hashFiles('pip-audit-report.json') != ''
+      run: |
+        jq -r '.dependencies[] | . as $pkg | .vulns[] |
+          [$pkg.name, $pkg.version, .id, (.aliases | join(",")), (.fix_versions | join(","))] |
+          @tsv' pip-audit-report.json
+
     - name: Upload security reports
+      if: always()
       uses: actions/upload-artifact@v7
       with:
         name: security-reports
@@ -133,6 +152,70 @@ jobs:
       run: |
         twine check dist/*
 
+    - name: Verify package contents and version
+      run: |
+        python - <<'PY'
+        from email.parser import BytesParser
+        from pathlib import Path
+        import tarfile
+        import tomllib
+        import zipfile
+
+        version = tomllib.loads(Path("pyproject.toml").read_text())["project"]["version"]
+        stem = "rabbitmirror-" + version
+        dist = Path("dist")
+        assert sorted(p.name for p in dist.iterdir()) == [
+            stem + "-py3-none-any.whl", stem + ".tar.gz"
+        ]
+        with zipfile.ZipFile(dist / (stem + "-py3-none-any.whl")) as whl:
+            assert whl.testzip() is None
+            meta = whl.read(stem + ".dist-info/METADATA")
+            wheel_files = set(whl.namelist())
+            for name in ("__init__.py", "cli.py", "parsers/youtube_parser.py",
+                         "web/templates/analysis.html", "tui.css"):
+                path = "rabbitmirror/" + name
+                assert whl.read(path) == Path(path).read_bytes(), path
+        with tarfile.open(dist / (stem + ".tar.gz")) as src:
+            pkg_info = src.extractfile(stem + "/PKG-INFO").read()
+            source_files = {p.partition("/")[2] for p in src.getnames()}
+        for raw in (meta, pkg_info):
+            msg = BytesParser().parsebytes(raw)
+            assert msg["Name"] == "rabbitmirror"
+            assert msg["Version"] == version
+            assert msg["Requires-Python"] == ">=3.11"
+        for path in wheel_files | source_files:
+            assert not path.startswith(("analysis_results/", "exports/", "reports/", "logs/", "outputs/")), path
+            assert not path.endswith((".db", ".sqlite", ".sqlite3", ".env", ".disabled",
+                                      ".tar.gz", ".zip", ".json")), path
+        assert "examples/fading_interests/make_histories.py" in source_files
+        assert "tests/fixtures/timestamp_provenance.html" in source_files
+        assert "rabbitmirror/web/static/css/style.css" in wheel_files
+        print("Verified wheel and source metadata for", version)
+        PY
+        sha256sum dist/*
+
+    - name: Smoke test the wheel outside the checkout
+      run: |
+        python -m venv "$RUNNER_TEMP/wheel-test"
+        source "$RUNNER_TEMP/wheel-test/bin/activate"
+        python -m pip install dist/*.whl
+        python -m pip check
+        cd "$RUNNER_TEMP"
+        rabbitmirror --version
+        python - <<'PY'
+        from importlib.metadata import version
+        from pathlib import Path
+        from subprocess import check_output
+        import rabbitmirror
+        from rabbitmirror.qr_generator import QRGenerator
+
+        v = version("rabbitmirror")
+        assert v == rabbitmirror.__version__
+        assert check_output(["rabbitmirror", "--version"], text=True).strip().endswith(" " + v)
+        png = QRGenerator().generate_qr("RabbitMirror", "sample.png")
+        assert Path(png).read_bytes().startswith(b"\x89PNG\r\n\x1a\n")
+        PY
+
     - name: Upload build artifacts
       uses: actions/upload-artifact@v7
       with:
@@ -140,6 +223,7 @@ jobs:
         path: dist/
 
   publish:
+    if: github.event_name == 'release' || github.event_name == 'workflow_dispatch'
     name: Publish Package
     runs-on: ubuntu-24.04
     needs: [build]
@@ -188,36 +272,5 @@ jobs:
         files: |
           dist/*.tar.gz
           dist/*.whl
-        body: |
-          ## What's Changed
-
-          See [CHANGELOG.md](https://github.com/DanteX86/RabbitMirror/blob/main/CHANGELOG.md) for detailed changes.
-
-          ## Installation
-
-          ```bash
-          pip install rabbitmirror==${{ github.event.release.tag_name }}
-          ```
-
-          ## Quick Start
-
-          ```bash
-          # Parse your YouTube watch history
-          rabbitmirror process parse watch-history.html --output data.json
-
-          # Count repeats, rapid starts and sessions
-          rabbitmirror analyze activity-counts watch-history.html --output activity-counts.json
-
-          # Generate dashboard
-          rabbitmirror report export-dashboard data.json --output dashboard/
-          ```
-
-          ## Links
-
-          - [Documentation source](https://github.com/DanteX86/RabbitMirror/tree/main/docs)
-          - [PyPI Package](https://pypi.org/project/rabbitmirror/)
-          - [Report Issues](https://github.com/DanteX86/RabbitMirror/issues)
-        draft: false
-        prerelease: false
       env:
         GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
