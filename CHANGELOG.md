@@ -27,6 +27,9 @@ scores are invalid. Preserve original sources and rerun affected analyses.
 
 - Stop sharing one SQLite connection between threads when the database is a
   file. Simultaneous reads could return wrong results or crash Python.
+- Use UTC for record order and gaps in `activity-counts` and trend session counts
+  when every record has it. Around clock changes, local time gave wrong rapid
+  starts, back-to-back repeats and sessions.
 
 ### Fixed — 2026-12-23
 

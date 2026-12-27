@@ -4,6 +4,8 @@ from collections import Counter
 from datetime import datetime, timedelta
 from typing import Any, Dict, List, Optional
 
+from .record_times import utc_times
+
 INTERPRETATION = (
     "Counts of recorded viewing only. People replaying music, watching short "
     "videos or following a series can produce any of these counts, so they are "
@@ -34,18 +36,23 @@ class ActivityCounts:
         Two records are the same video when their ``video_id`` matches or, when a
         record has no ``video_id``, when its title matches exactly. Records with
         neither are left out of the repeat counts.
+
+        Order and gaps use ``timestamp_utc`` when every record has it. Dates,
+        hours and weekdays are always local.
         """
+        local = [self._wall_time(entry) for entry in entries]
         dated = sorted(
-            ((self._wall_time(entry), entry) for entry in entries),
-            key=lambda pair: pair[0],
+            zip(utc_times(entries) or local, local, entries),
+            key=lambda record: record[0],
         )
-        times = [when for when, _ in dated]
-        videos = [self._video(entry) for _, entry in dated]
-        gaps = [later - earlier for earlier, later in zip(times, times[1:])]
+        instants = [instant for instant, _, _ in dated]
+        times = [when for _, when, _ in dated]
+        videos = [self._video(entry) for _, _, entry in dated]
+        gaps = [later - earlier for earlier, later in zip(instants, instants[1:])]
         views = Counter(video for video in videos if video is not None)
         titles = {
             video: entry.get("title")
-            for video, (_, entry) in zip(videos, dated)
+            for video, (_, _, entry) in zip(videos, dated)
             if video is not None
         }
         channels = {entry["channel"] for entry in entries if entry.get("channel")}

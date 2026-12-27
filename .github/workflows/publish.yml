@@ -8,6 +8,7 @@ on:
       - pyproject.toml
       - setup.py
       - MANIFEST.in
+      - CHANGELOG.md
       - 'requirements*.txt'
       - .github/workflows/publish.yml
   release:
