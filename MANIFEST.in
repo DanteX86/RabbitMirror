@@ -1,45 +1,18 @@
-# Include the README and license files
-include README.md
-include LICENSE
-include requirements.txt
-
-# Include configuration files
-include pytest.ini
-include .gitignore
-include Makefile
-
-# Include any template files
-recursive-include rabbitmirror/templates *.html *.md *.css *.js
+# Build the source distribution from an explicit list. Keep repository-only
+# reports, local configuration and historical analysis outputs out of PyPI.
+global-exclude *
+include LICENSE README.md CHANGELOG.md INSTALLATION.md SECURITY.md
+include MANIFEST.in pyproject.toml setup.py run.py
+include requirements.txt requirements-dev.txt requirements-lock.txt
+include pytest.ini .coveragerc mypy.ini .flake8
+recursive-include rabbitmirror *.py
+include rabbitmirror/tui.css
 recursive-include rabbitmirror/web/templates *.html
 recursive-include rabbitmirror/web/static *.css *.js
-include rabbitmirror/tui.css
-
-# Include test data and fixtures
-recursive-include tests *.py *.json *.html *.yaml
-
-# Include data directories but not their contents
-graft data/.gitkeep
-graft exports/.gitkeep
-graft logs/.gitkeep
-graft reports/.gitkeep
-
-# Exclude development and cache files
-global-exclude __pycache__
-global-exclude *.py[cod]
-global-exclude *$py.class
-global-exclude .coverage
-global-exclude .pytest_cache
-global-exclude .mypy_cache
-global-exclude .DS_Store
-
-# Exclude virtual environment and IDE files
-prune venv
-prune .venv
-prune .idea
-prune .vscode
-prune .git
-
-# Exclude build artifacts
-prune build
-prune dist
-prune *.egg-info
+include alembic.ini
+recursive-include migrations *.py *.mako
+recursive-include tests *.py
+include tests/fixtures/sample_history.html
+include tests/fixtures/takeout_layout.html
+include tests/fixtures/timestamp_provenance.html
+include examples/fading_interests/make_histories.py
